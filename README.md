@@ -36,3 +36,5 @@ An ORM's package implements `ISeedStore` and `ISeedRow`, then adds a `SeedAsync`
 ## Working on Seeder
 
 `dotnet test` runs the core's unit tests and the Entity Framework integration tests, which start PostgreSQL in Docker. To use a server you already run, set `SEEDER_POSTGRES` to its connection string. A failing test prints its seed, and setting `SEEDER_SEED` to that value replays it.
+
+Pushing a version tag, such as `v0.1.0-beta.1`, publishes both packages to NuGet at that version. A stable version can't be packed until `Ejafi.Lookalike` has a stable release.
