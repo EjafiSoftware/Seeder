@@ -14,10 +14,12 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Ejafi.Seeder.EntityFramework/Ejafi.Seeder.EntityFramework.csproj" />
+    <ProjectReference Include="../Ejafi.Seeder.TestSupport/Ejafi.Seeder.TestSupport.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="AwesomeAssertions" />
+    <Using Include="Ejafi.Seeder.TestSupport" />
     <Using Include="Microsoft.EntityFrameworkCore" />
   </ItemGroup>
 </Project>

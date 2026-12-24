@@ -18,7 +18,9 @@ internal sealed class RuledMembers
     {
         try
         {
-            recipe.Strict().Make(new Fake(TimeProvider.System, ProbeSeed));
+            recipe
+                .Strict()
+                .Make(new Fake(TimeProvider.System, ProbeSeed));
             return new RuledMembers([]);
         }
         catch (UnruledMembersException exception)
@@ -27,9 +29,9 @@ internal sealed class RuledMembers
         }
     }
 
-    public bool Includes(PropertyInfo? member) =>
+    public bool HasRuleFor(PropertyInfo? member) =>
         member is { SetMethod: { IsPublic: true } } && !_unruledNames.Contains(member.Name);
 
-    public bool Link(SeedForeignKey foreignKey) =>
-        foreignKey.Columns.All(column => Includes(column.Member)) || Includes(foreignKey.Navigation);
+    public bool HasLinkFor(SeedForeignKey foreignKey) =>
+        foreignKey.Columns.All(column => HasRuleFor(column.Member)) || HasRuleFor(foreignKey.Navigation);
 }

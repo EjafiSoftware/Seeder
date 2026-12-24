@@ -1,4 +1,3 @@
-using Ejafi.Lookalike;
 using Ejafi.Seeder.EntityFramework.IntegrationTests.Shop;
 
 namespace Ejafi.Seeder.EntityFramework.IntegrationTests;
@@ -8,11 +7,7 @@ public sealed class ColumnLimitTests(PostgresServer server, ITestOutputHelper ou
     [Fact]
     public async Task SeedAsync_ShortensText_WhenColumnHasMaxLength()
     {
-        var plan = new SeedPlan().Add(
-            new Fake<ContactEntity>()
-                .With(contact => contact.CreditLimit, 1)
-                .With(contact => contact.Address, new AddressValue("Main", "123")),
-            20);
+        var plan = new SeedPlan().Add<ContactEntity>(20);
 
         await SeedAsync(plan);
 
@@ -24,9 +19,7 @@ public sealed class ColumnLimitTests(PostgresServer server, ITestOutputHelper ou
     [Fact]
     public async Task SeedAsync_ScalesNumbersDown_WhenColumnHasPrecision()
     {
-        var plan = new SeedPlan().Add(
-            new Fake<ContactEntity>().With(contact => contact.Address, new AddressValue("Main", "123")),
-            20);
+        var plan = new SeedPlan().Add<ContactEntity>(20);
 
         await SeedAsync(plan);
 

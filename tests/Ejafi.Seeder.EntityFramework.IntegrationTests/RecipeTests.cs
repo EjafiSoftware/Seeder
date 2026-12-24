@@ -23,7 +23,7 @@ public sealed class RecipeTests(PostgresServer server, ITestOutputHelper output)
     [Fact]
     public async Task SeedAsync_KeepsNavigation_WhenRecipeSetsIt()
     {
-        var customer = new CustomerEntity { Email = "owner@example.com" };
+        var customer = new CustomerEntity { Email = CreateFake().Internet.Email() };
         var plan = new SeedPlan().Add(new Fake<OrderEntity>().With(order => order.Customer, customer), 10);
 
         await SeedAsync(plan);
@@ -39,7 +39,9 @@ public sealed class RecipeTests(PostgresServer server, ITestOutputHelper output)
         var plan = new SeedPlan().Add<CouponEntity>(5);
         await using var first = OpenDatabase();
         await plan.SeedAsync(first, CreateFake(), CancellationToken);
-        var firstIds = first.Coupons.Local.Select(coupon => coupon.Id).ToList();
+        var firstIds = first.Coupons.Local
+            .Select(coupon => coupon.Id)
+            .ToList();
         await first.Coupons.ExecuteDeleteAsync(CancellationToken);
 
         await using var second = OpenDatabase();

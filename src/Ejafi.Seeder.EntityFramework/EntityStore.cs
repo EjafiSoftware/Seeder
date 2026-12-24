@@ -27,9 +27,9 @@ internal sealed class EntityStore(DbContext context) : ISeedStore
     private static IQueryable<T> OrderByKey<T>(IQueryable<T> rows, IEntityType entityType)
         where T : class
     {
-        var keyNames = entityType.FindPrimaryKey()?.Properties.Select(property => property.Name) ?? [];
-        return keyNames.Aggregate(
+        IReadOnlyList<IProperty> keyProperties = entityType.FindPrimaryKey()?.Properties ?? [];
+        return keyProperties.Aggregate(
             rows.OrderBy(row => 0),
-            (ordered, name) => ordered.ThenBy(row => EF.Property<object>(row, name)));
+            (ordered, property) => ordered.ThenBy(row => EF.Property<object>(row, property.Name)));
     }
 }

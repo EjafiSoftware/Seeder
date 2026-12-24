@@ -13,10 +13,17 @@ internal sealed class AddStep<T>(Fake<T> recipe, int count) : SeedStep(typeof(T)
     {
         var table = store.GetTable(RowType);
         var ruledMembers = RuledMembers.Find(recipe);
-        var placer = new RowPlacer(table, ruledMembers, store, rows);
+        var placer = new RowPlacer(table, ruledMembers, rows);
         var isPlaced = false;
-        var placingRecipe = LeaveOutNavigations(table, ruledMembers)
-            .Then((source, row) => isPlaced = placer.TryPlace(row, source));
+        var placingRecipe = LeaveOutNavigations(table, ruledMembers).Then((source, instance) =>
+        {
+            var row = store.Wrap(instance);
+            isPlaced = placer.TryPlace(row, source);
+            if (isPlaced)
+            {
+                store.Add(row);
+            }
+        });
         for (var i = 0; i < count; i++)
         {
             for (var attempt = 0; attempt < MaxAttempts && !isPlaced; attempt++)
@@ -37,7 +44,7 @@ internal sealed class AddStep<T>(Fake<T> recipe, int count) : SeedStep(typeof(T)
 
     private Fake<T> LeaveOutNavigations(SeedTable table, RuledMembers ruledMembers) =>
         table.Navigations
-            .Where(navigation => !ruledMembers.Includes(navigation))
+            .Where(navigation => !ruledMembers.HasRuleFor(navigation))
             .Aggregate(recipe, (current, member) => current.Without(SelectMember(member)));
 
     private static Expression<Func<T, object?>> SelectMember(PropertyInfo member)

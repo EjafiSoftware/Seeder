@@ -3,8 +3,11 @@ using System.Reflection;
 namespace Ejafi.Seeder;
 
 /// <summary>Describes what the database requires of one row type.</summary>
-public sealed class SeedTable
+public sealed record SeedTable
 {
+    /// <summary>The type whose objects are the table's rows.</summary>
+    public required Type RowType { get; init; }
+
     /// <summary>Every column the core may fill or link.</summary>
     public required IReadOnlyList<SeedColumn> Columns { get; init; }
 

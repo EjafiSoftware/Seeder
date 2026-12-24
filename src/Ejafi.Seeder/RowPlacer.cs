@@ -4,7 +4,7 @@ namespace Ejafi.Seeder;
 
 internal sealed class RowPlacer
 {
-    private readonly ISeedStore _store;
+    private readonly Type _rowType;
     private readonly SeededRows _rows;
     private readonly SeedColumn[] _databaseFilled;
     private readonly SeedColumn[] _generated;
@@ -12,24 +12,25 @@ internal sealed class RowPlacer
     private readonly TakenValues[] _uniqueValuesWithoutLinks;
     private readonly ParentLinker _linker;
 
-    public RowPlacer(SeedTable table, RuledMembers ruledMembers, ISeedStore store, SeededRows rows)
+    public RowPlacer(SeedTable table, RuledMembers ruledMembers, SeededRows rows)
     {
-        _store = store;
+        _rowType = table.RowType;
         _rows = rows;
-        var unruled = table.Columns.Where(column => !ruledMembers.Includes(column.Member)).ToList();
+        var unruled = table.Columns
+            .Where(column => !ruledMembers.HasRuleFor(column.Member))
+            .ToList();
         _databaseFilled = [.. unruled.Where(column => column.IsFilledByDatabase)];
         _generated = [.. unruled.Where(column => column is { IsFilledByDatabase: false, Member: not null })];
         _uniqueValues = Array.FindAll(rows.FindTakenValues(table), values => !values.IsAssignedByDatabase(ruledMembers));
         var links = ParentLink.FindAll(table, _uniqueValues, ruledMembers);
         _uniqueValuesWithoutLinks = Array.FindAll(
             _uniqueValues,
-            values => !Array.Exists(links, link => values.Includes(link.ForeignKey)));
-        _linker = new ParentLinker(links, rows);
+            values => !Array.Exists(links, link => values.HasColumnOf(link.ForeignKey)));
+        _linker = new ParentLinker(table.RowType, links, rows);
     }
 
-    public bool TryPlace(object instance, Fake fake)
+    public bool TryPlace(ISeedRow row, Fake fake)
     {
-        var row = _store.Wrap(instance);
         foreach (var column in _databaseFilled)
         {
             row.LeaveToDatabase(column);
@@ -45,7 +46,7 @@ internal sealed class RowPlacer
             }
         }
 
-        if (Array.Exists(_uniqueValuesWithoutLinks, values => values.IsTaken(row)) || !_linker.TryLink(instance.GetType(), row, fake))
+        if (Array.Exists(_uniqueValuesWithoutLinks, values => values.IsTaken(row)) || !_linker.TryLink(row, fake))
         {
             return false;
         }
@@ -55,8 +56,7 @@ internal sealed class RowPlacer
             values.Take(row);
         }
 
-        _store.Add(row);
-        _rows.Record(instance.GetType(), row);
+        _rows.Record(_rowType, row);
         return true;
     }
 }

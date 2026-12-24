@@ -12,15 +12,15 @@ using Ejafi.Lookalike;
 using Ejafi.Seeder;
 using Ejafi.Seeder.EntityFramework;
 
-static readonly SeedPlan Shop = new SeedPlan()
+private static readonly SeedPlan _shop = new SeedPlan()
     .Add<Customer>(50)
     .Add(new Fake<Order>().With(order => order.Status, Status.Shipped), 200)
     .UseExisting<Country>();
 
-await Shop.SeedAsync(context, new Fake(clock, seed: 42), cancellationToken);
+await _shop.SeedAsync(context, new Fake(clock, seed: 42), cancellationToken);
 ```
 
-The order of the lines doesn't matter. A recipe wins wherever it sets a value, including a foreign key or a navigation. `UseExisting` links new rows to rows that are already saved.
+The order of the lines doesn't matter. A recipe takes precedence wherever it sets a value, including a foreign key or a navigation. `UseExisting` links new rows to rows that are already saved.
 
 ## Limits
 
@@ -35,4 +35,4 @@ An ORM's package implements `ISeedStore` and `ISeedRow`, then adds a `SeedAsync`
 
 ## Working on Seeder
 
-`dotnet test` starts PostgreSQL in Docker. To use a server you already run, set `SEEDER_POSTGRES` to its connection string. A failing test prints its seed, and setting `SEEDER_SEED` to that value replays it.
+`dotnet test` runs the core's unit tests and the Entity Framework integration tests, which start PostgreSQL in Docker. To use a server you already run, set `SEEDER_POSTGRES` to its connection string. A failing test prints its seed, and setting `SEEDER_SEED` to that value replays it.

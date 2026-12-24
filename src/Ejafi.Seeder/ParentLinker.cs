@@ -2,29 +2,29 @@ using Ejafi.Lookalike;
 
 namespace Ejafi.Seeder;
 
-internal sealed class ParentLinker(IReadOnlyList<ParentLink> links, SeededRows rows)
+internal sealed class ParentLinker(Type rowType, ParentLink[] links, SeededRows rows)
 {
     private const double UnlinkedProbability = 0.2;
 
-    public bool TryLink(Type rowType, ISeedRow row, Fake fake)
+    public bool TryLink(ISeedRow row, Fake fake)
     {
-        if (links.FirstOrDefault(IsMissingParent) is { } link)
+        if (Array.Find(links, IsMissingParent) is { } link)
         {
-            throw CreateMissingParentException(rowType, link.ForeignKey.ParentType);
+            throw CreateMissingParentException(link.ForeignKey.ParentType);
         }
 
         return TryLinkFrom(0, row, fake);
     }
 
-    private static SeedException CreateMissingParentException(Type child, Type parent) =>
-        new(child, $"Every {child.Name} needs a {parent.Name}. Add some to the plan.") { MissingParentType = parent };
+    private SeedException CreateMissingParentException(Type parent) =>
+        new(rowType, $"Every {rowType.Name} needs a {parent.Name}. Add some to the plan.") { MissingParentType = parent };
 
     private bool IsMissingParent(ParentLink link) =>
         link.ForeignKey.IsRequired && rows.Find(link.ForeignKey.ParentType).Count == 0;
 
     private bool TryLinkFrom(int position, ISeedRow row, Fake fake)
     {
-        if (position == links.Count)
+        if (position == links.Length)
         {
             return true;
         }

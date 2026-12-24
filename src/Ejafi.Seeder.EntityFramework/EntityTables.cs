@@ -30,10 +30,13 @@ internal sealed class EntityTables(IModel model)
     }
 
     private static IEnumerable<IProperty> FindProperties(ITypeBase type) =>
-        type.GetProperties().Concat(
-            type.GetComplexProperties()
+        [
+            .. type.GetProperties(),
+            .. type
+                .GetComplexProperties()
                 .Where(complex => !complex.IsCollection)
-                .SelectMany(complex => FindProperties(complex.ComplexType)));
+                .SelectMany(complex => FindProperties(complex.ComplexType)),
+        ];
 
     private static PropertyInfo? FindMember(IProperty property)
     {
@@ -48,21 +51,29 @@ internal sealed class EntityTables(IModel model)
 
     private SeedTable CreateTable(IEntityType entityType) => new()
     {
+        RowType = entityType.ClrType,
         Columns = GetColumns(FindProperties(entityType)),
         ForeignKeys =
         [
-            .. entityType.GetForeignKeys()
+            .. entityType
+                .GetForeignKeys()
                 .Where(foreignKey => !foreignKey.IsOwnership)
                 .Select(CreateForeignKey),
         ],
         UniqueConstraints =
         [
-            .. entityType.GetKeys().Select(key => GetUniqueConstraint(key, key.Properties)),
-            .. entityType.GetIndexes().Where(index => index.IsUnique).Select(index => GetUniqueConstraint(index, index.Properties)),
+            .. entityType
+                .GetKeys()
+                .Select(key => GetUniqueConstraint(key, key.Properties)),
+            .. entityType
+                .GetIndexes()
+                .Where(index => index.IsUnique)
+                .Select(index => GetUniqueConstraint(index, index.Properties)),
         ],
         Navigations =
         [
-            .. entityType.GetNavigations()
+            .. entityType
+                .GetNavigations()
                 .Where(navigation => !navigation.ForeignKey.IsOwnership)
                 .Concat<INavigationBase>(entityType.GetSkipNavigations())
                 .Select(navigation => navigation.PropertyInfo)

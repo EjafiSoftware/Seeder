@@ -5,9 +5,9 @@ internal sealed class TakenValues(SeedUniqueConstraint constraint)
     private readonly HashSet<object[]> _taken = new(new UniqueValuesComparer());
 
     public bool IsAssignedByDatabase(RuledMembers ruledMembers) =>
-        constraint.Columns.Any(column => column.IsFilledByDatabase && !ruledMembers.Includes(column.Member));
+        constraint.Columns.Any(column => column.IsFilledByDatabase && !ruledMembers.HasRuleFor(column.Member));
 
-    public bool Includes(SeedForeignKey foreignKey) => foreignKey.Columns.Any(constraint.Columns.Contains);
+    public bool HasColumnOf(SeedForeignKey foreignKey) => foreignKey.Columns.Any(constraint.Columns.Contains);
 
     public bool IsTaken(ISeedRow row) => FindValues(row) is { } values && _taken.Contains(values);
 
@@ -21,7 +21,12 @@ internal sealed class TakenValues(SeedUniqueConstraint constraint)
 
     private object[]? FindValues(ISeedRow row)
     {
-        object[] values = [.. constraint.Columns.Select(row.GetValue).OfType<object>()];
+        object[] values =
+        [
+            .. constraint.Columns
+                .Select(row.GetValue)
+                .OfType<object>(),
+        ];
         return values.Length == constraint.Columns.Count ? values : null;
     }
 }

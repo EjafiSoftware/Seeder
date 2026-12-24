@@ -22,9 +22,10 @@ public sealed class UniqueIndexTests(PostgresServer server, ITestOutputHelper ou
     [Fact]
     public async Task SeedAsync_GivesEachParentOneChild_WhenRelationshipIsOneToOne()
     {
+        const int Pairs = 300;
         var plan = new SeedPlan()
-            .Add(new Fake<CustomerEntity>().With(customer => customer.Email, fake => $"{fake.Index}@example.com"), 300)
-            .Add(new Fake<ProfileEntity>().With(profile => profile.Views, fake => FailAfter(fake.Index, 300)), 300);
+            .Add(new Fake<CustomerEntity>().With(customer => customer.Email, fake => $"{fake.Index}@example.com"), Pairs)
+            .Add(new Fake<ProfileEntity>().With(profile => profile.Views, fake => FailAfter(fake.Index, Pairs)), Pairs);
 
         await SeedAsync(plan);
 
@@ -33,11 +34,8 @@ public sealed class UniqueIndexTests(PostgresServer server, ITestOutputHelper ou
             .Select(profile => profile.CustomerId)
             .Distinct()
             .CountAsync(CancellationToken);
-        parents.Should().Be(300);
+        parents.Should().Be(Pairs);
     }
-
-    private static int FailAfter(int index, int count) =>
-        index < count ? 0 : throw new InvalidOperationException("The plan drew a row again although an unused parent was left.");
 
     [Fact]
     public async Task SeedAsync_FillsEveryPair_WhenJoinTableKeyHasTwoParents()
@@ -53,4 +51,7 @@ public sealed class UniqueIndexTests(PostgresServer server, ITestOutputHelper ou
         var grants = await context.CouponGrants.CountAsync(CancellationToken);
         grants.Should().Be(24);
     }
+
+    private static int FailAfter(int index, int count) =>
+        index < count ? 0 : throw new InvalidOperationException("The plan drew a row again although an unused parent was left.");
 }

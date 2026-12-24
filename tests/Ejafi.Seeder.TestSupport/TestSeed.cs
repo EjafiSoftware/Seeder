@@ -1,9 +1,10 @@
 using System.Globalization;
+using Xunit;
 
-namespace Ejafi.Seeder.EntityFramework.IntegrationTests;
+namespace Ejafi.Seeder.TestSupport;
 
 /// <summary>Gives each test a fresh seed, or the one in <c>SEEDER_SEED</c>, and writes it to the test output so a failing run can be replayed.</summary>
-internal sealed class TestSeed
+public sealed class TestSeed
 {
     private const string VariableName = "SEEDER_SEED";
 

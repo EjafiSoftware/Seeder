@@ -13,7 +13,7 @@ public sealed class SeedPlan
         where T : class =>
         Add(new Fake<T>(), count);
 
-    /// <summary>Adds <paramref name="count"/> rows that follow <paramref name="recipe"/>, which wins wherever it sets a key or a navigation.</summary>
+    /// <summary>Adds <paramref name="count"/> rows that follow <paramref name="recipe"/>, which takes precedence wherever it sets a key or a navigation.</summary>
     public SeedPlan Add<T>(Fake<T> recipe, int count)
         where T : class
     {

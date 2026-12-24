@@ -8,7 +8,8 @@ internal static class ExistingRows
         where T : class
     {
         var taken = rows.FindTakenValues(store.GetTable(typeof(T)));
-        foreach (var row in await store.LoadAsync<T>(MaxRows, cancellationToken))
+        var savedRows = await store.LoadAsync<T>(MaxRows, cancellationToken);
+        foreach (var row in savedRows)
         {
             rows.Record(typeof(T), row);
             foreach (var values in taken)
