@@ -1,1 +1,38 @@
 # Seeder
+
+Seeder fills a database with realistic, linked rows for tests and demos. [Lookalike](https://github.com/EjafiSoftware/Lookalike) generates the values, and Seeder handles row order, foreign keys, unique values, and column limits.
+
+| Package | Purpose |
+| --- | --- |
+| `Ejafi.Seeder` | The core, which has no ORM dependency |
+| `Ejafi.Seeder.EntityFramework` | Reads the schema from an Entity Framework Core model and saves through its `DbContext` |
+
+```csharp
+using Ejafi.Lookalike;
+using Ejafi.Seeder;
+using Ejafi.Seeder.EntityFramework;
+
+static readonly SeedPlan Shop = new SeedPlan()
+    .Add<Customer>(50)
+    .Add(new Fake<Order>().With(order => order.Status, Status.Shipped), 200)
+    .UseExisting<Country>();
+
+await Shop.SeedAsync(context, new Fake(clock, seed: 42), cancellationToken);
+```
+
+The order of the lines doesn't matter. A recipe wins wherever it sets a value, including a foreign key or a navigation. `UseExisting` links new rows to rows that are already saved.
+
+## Limits
+
+- Check constraints aren't read, so those columns need a recipe rule.
+- Saved rows are checked for unique values only for types passed to `UseExisting`, which loads up to 1,000 rows.
+- `WithType` in a recipe counts as setting every member of that type, so `WithType<int>` turns off linking for `int` foreign keys.
+- Many-to-many relationships need a join class, and column limits inside owned types aren't applied.
+
+## Adding an ORM
+
+An ORM's package implements `ISeedStore` and `ISeedRow`, then adds a `SeedAsync` extension to `SeedPlan`. `Ejafi.Seeder.EntityFramework` is the example to follow.
+
+## Working on Seeder
+
+`dotnet test` starts PostgreSQL in Docker. To use a server you already run, set `SEEDER_POSTGRES` to its connection string. A failing test prints its seed, and setting `SEEDER_SEED` to that value replays it.

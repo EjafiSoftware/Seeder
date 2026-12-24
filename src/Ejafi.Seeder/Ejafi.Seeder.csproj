@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Plans realistic, linked database rows. Install the Ejafi.Seeder package for your ORM to use it.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Ejafi.Lookalike" />
+  </ItemGroup>
+</Project>

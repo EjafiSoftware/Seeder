@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Ejafi.Seeder/Ejafi.Seeder.csproj" />
+    <Project Path="src/Ejafi.Seeder.EntityFramework/Ejafi.Seeder.EntityFramework.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Ejafi.Seeder.EntityFramework.IntegrationTests/Ejafi.Seeder.EntityFramework.IntegrationTests.csproj" />
+  </Folder>
+</Solution>
