@@ -11,7 +11,7 @@ internal static class TableNames
     public static DatabaseTableName FindTable(Type rowType, IReadOnlyList<DatabaseTableName> tables)
     {
         DatabaseTableName[] matches = rowType.GetCustomAttribute<TableAttribute>() is { } attribute
-            ? [.. tables.Where(table => IsNamedBy(attribute, table))]
+            ? FindNamedBy(attribute, tables)
             : [.. tables.Where(table => IsNamedAfter(rowType, table))];
         return matches switch
         {
@@ -23,8 +23,14 @@ internal static class TableNames
         };
     }
 
-    private static bool IsNamedBy(TableAttribute attribute, DatabaseTableName table) =>
-        string.Equals(attribute.Name, table.Name, StringComparison.OrdinalIgnoreCase)
+    private static DatabaseTableName[] FindNamedBy(TableAttribute attribute, IReadOnlyList<DatabaseTableName> tables)
+    {
+        DatabaseTableName[] exact = [.. tables.Where(table => IsNamedBy(attribute, table, StringComparison.Ordinal))];
+        return exact.Length > 0 ? exact : [.. tables.Where(table => IsNamedBy(attribute, table, StringComparison.OrdinalIgnoreCase))];
+    }
+
+    private static bool IsNamedBy(TableAttribute attribute, DatabaseTableName table, StringComparison comparison) =>
+        string.Equals(attribute.Name, table.Name, comparison)
         && (attribute.Schema is null || string.Equals(attribute.Schema, table.Schema, StringComparison.OrdinalIgnoreCase));
 
     private static bool IsNamedAfter(Type rowType, DatabaseTableName table)

@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace Ejafi.Seeder.Dapper;
 
 internal sealed class DapperRow(object instance, DapperTable table) : ISeedRow
@@ -21,7 +19,7 @@ internal sealed class DapperRow(object instance, DapperTable table) : ISeedRow
         _values[column] = value;
         if (column.Member is { } member)
         {
-            member.SetValue(instance, value is GeneratedValue ? null : ConvertTo(member.PropertyType, value));
+            member.SetValue(instance, value is GeneratedValue ? null : MemberValue.Convert(value, member.PropertyType));
         }
     }
 
@@ -45,7 +43,7 @@ internal sealed class DapperRow(object instance, DapperTable table) : ISeedRow
         {
             if (value is GeneratedValue key && key.Row != this)
             {
-                SetValue(column, key.Value);
+                SetValue(column, ReadParentKey(key));
             }
         }
     }
@@ -60,15 +58,15 @@ internal sealed class DapperRow(object instance, DapperTable table) : ISeedRow
         SetValue(column, value);
     }
 
-    private static object? ConvertTo(Type memberType, object? value)
+    private static object? ReadParentKey(GeneratedValue key)
     {
-        var type = Nullable.GetUnderlyingType(memberType) ?? memberType;
-        if (value is null || type.IsInstanceOfType(value))
+        if (key.IsAssigned)
         {
-            return value;
+            return key.Value;
         }
 
-        return type.IsEnum ? Enum.ToObject(type, value) : Convert.ChangeType(value, type, CultureInfo.InvariantCulture);
+        var parentType = key.Row.Table.Description.RowType;
+        throw new SeedException(parentType, $"The database can't return the key it gave {parentType.Name}, so nothing can link to it. Set the key in a recipe.");
     }
 
     private bool IsLeftToDatabase(SeedColumn column) => GetValue(column) is GeneratedValue;

@@ -10,7 +10,8 @@ internal sealed class SqliteBackend : IDatabaseBackend
     private const string TablesSql = "SELECT name FROM sqlite_schema WHERE type = 'table';";
 
     private const string ColumnsSql = """
-        SELECT t.name AS TableName, c.name AS Name, c.type AS SqlType, c."notnull" = 0 AS IsNullable, c.pk > 0 AS IsKey
+        SELECT t.name AS TableName, c.name AS Name, c.type AS SqlType, c."notnull" = 0 AS IsNullable, c.pk > 0 AS IsKey,
+            c.pk > 0 AND c.type = 'INTEGER' AND (SELECT COUNT(*) FROM pragma_table_info(t.name) WHERE pk > 0) = 1 AS IsRowId
         FROM sqlite_schema AS t
         INNER JOIN pragma_table_info(t.name) AS c
         WHERE t.type = 'table'
@@ -18,13 +19,16 @@ internal sealed class SqliteBackend : IDatabaseBackend
         """;
 
     private const string LinksSql = """
-        SELECT t.name AS TableName, fk."from" AS ColumnName, fk."table" AS ParentTable, fk."to" AS ParentColumnName
+        SELECT t.name AS TableName, fk.id AS LinkId, fk."from" AS ColumnName, fk."table" AS ParentTable, fk."to" AS ParentColumnName
         FROM sqlite_schema AS t
         INNER JOIN pragma_foreign_key_list(t.name) AS fk
-        WHERE t.type = 'table';
+        WHERE t.type = 'table'
+        ORDER BY t.name, fk.id, fk.seq;
         """;
 
-    public int MaxParameters => 500;
+    public int MaxParameters { get; init; } = 500;
+
+    public bool CanReturnKeys { get; init; } = true;
 
     public Task<bool> IsSupportedAsync(DatabaseSession session, CancellationToken cancellationToken) =>
         Task.FromResult(session.Connection is SqliteConnection);
@@ -47,8 +51,9 @@ internal sealed class SqliteBackend : IDatabaseBackend
 
     public string FormatSelect(SelectCommand command)
     {
-        var columns = command.Columns.Select(column => $"{column.Name} AS {column.Alias ?? column.Name}");
-        return $"SELECT {string.Join(", ", columns)} FROM {command.Table.Name} LIMIT @{command.RowLimitParameter};";
+        var columns = command.Columns.Select(column => $"{Quote(column.Name)} AS {Quote(column.Alias ?? column.Name)}");
+        var order = command.OrderBy.Count == 0 ? string.Empty : $"ORDER BY {string.Join(", ", command.OrderBy.Select(Quote))}";
+        return $"SELECT {string.Join(", ", columns)} FROM {Quote(command.Table.Name)} {order} LIMIT @{command.RowLimitParameter};";
     }
 
     public string FormatInsert(InsertCommand command) =>
@@ -58,36 +63,55 @@ internal sealed class SqliteBackend : IDatabaseBackend
 
     private static DatabaseTableName CreateName(string table) => new(Schema, table);
 
+    private static string Quote(string name) => $"\"{name.Replace("\"", "\"\"", StringComparison.Ordinal)}\"";
+
     private static string FormatRow(InsertCommand command, InsertRow row, int position)
     {
-        var names = string.Join(", ", row.Values.Select(value => value.Column.Name));
-        var parameters = string.Join(", ", row.Values.Select(value => value.ParameterName is null ? "NULL" : $"@{value.ParameterName}"));
-        var returned = string.Concat(command.ReturnedColumns.Select(column => $", {column.Name}"));
-        return $"INSERT INTO {command.Table.Name.Name} ({names}) VALUES ({parameters}) RETURNING {position} AS {InsertCommand.PositionColumn}{returned};";
+        var returned = string.Concat(command.ReturnedColumns.Select(column => $", {Quote(column.Name)}"));
+        return $"INSERT INTO {Quote(command.Table.Name.Name)} {FormatValues(row)} RETURNING {position} AS {InsertCommand.PositionColumn}{returned};";
     }
 
-    private static DatabaseTable CreateTable(DatabaseTableName name, IReadOnlyList<SqliteColumn> columns, IReadOnlyList<SqliteLink> links) => new(name)
+    private static string FormatValues(InsertRow row)
     {
-        Columns = [.. columns.Where(column => column.TableName == name.Name).Select(CreateColumn)],
-        UniqueIndexes = [CreateKey(columns.Where(column => column.TableName == name.Name))],
-        ForeignKeys = [.. links.Where(link => link.TableName == name.Name).Select(CreateForeignKey)],
-    };
+        if (row.Values.Count == 0)
+        {
+            return "DEFAULT VALUES";
+        }
 
-    private static DatabaseColumn CreateColumn(SqliteColumn column) => new(column.Name, column.SqlType)
-    {
-        IsNullable = column.IsNullable,
-        IsIdentity = column.IsKey,
-    };
+        var names = string.Join(", ", row.Values.Select(value => Quote(value.Column.Name)));
+        var parameters = string.Join(", ", row.Values.Select(value => value.ParameterName is null ? "NULL" : $"@{value.ParameterName}"));
+        return $"({names}) VALUES ({parameters})";
+    }
 
     private static DatabaseUniqueIndex CreateKey(IEnumerable<SqliteColumn> columns) =>
         new([.. columns.Where(column => column.IsKey).Select(column => column.Name)]) { IsPrimaryKey = true };
 
-    private static DatabaseForeignKey CreateForeignKey(SqliteLink link) =>
-        new([link.ColumnName], CreateName(link.ParentTable), [link.ParentColumnName]);
+    private static DatabaseForeignKey CreateForeignKey(IEnumerable<SqliteLink> links)
+    {
+        SqliteLink[] keys = [.. links];
+        return new DatabaseForeignKey(
+            [.. keys.Select(key => key.ColumnName)],
+            CreateName(keys[0].ParentTable),
+            [.. keys.Select(key => key.ParentColumnName)]);
+    }
 
     private static async Task<IReadOnlyList<T>> QueryAsync<T>(DatabaseSession session, string sql, CancellationToken cancellationToken)
     {
         var rows = await session.Connection.QueryAsync<T>(new CommandDefinition(sql, null, session.Transaction, cancellationToken: cancellationToken));
         return [.. rows];
     }
+
+    private DatabaseTable CreateTable(DatabaseTableName name, IReadOnlyList<SqliteColumn> columns, IReadOnlyList<SqliteLink> links) => new(name)
+    {
+        Columns = [.. columns.Where(column => column.TableName == name.Name).Select(CreateColumn)],
+        UniqueIndexes = [CreateKey(columns.Where(column => column.TableName == name.Name))],
+        ForeignKeys = [.. links.Where(link => link.TableName == name.Name).GroupBy(link => link.LinkId).Select(CreateForeignKey)],
+    };
+
+    private DatabaseColumn CreateColumn(SqliteColumn column) => new(column.Name, column.SqlType)
+    {
+        IsNullable = column.IsNullable,
+        IsIdentity = column.IsRowId,
+        CanReturn = CanReturnKeys || !column.IsKey,
+    };
 }

@@ -9,6 +9,14 @@ internal sealed class DapperTables(IReadOnlyDictionary<Type, DapperTable> tables
         var names = await session.Backend.ReadTableNamesAsync(session.Database, cancellationToken);
         var typesByTable = MatchRowTypes(rowTypes, names);
         var definitions = await session.Backend.ReadTablesAsync(session.Database, [.. typesByTable.Keys], cancellationToken);
+        foreach (var (name, rowType) in typesByTable)
+        {
+            if (!definitions.Any(definition => definition.Name == name))
+            {
+                throw new SeedException(rowType, $"The database doesn't describe {name}. Check that the login can read it.");
+            }
+        }
+
         var builder = new DapperTableBuilder(definitions, typesByTable);
         return new DapperTables(definitions.Select(builder.Build).ToDictionary(table => table.Description.RowType));
     }

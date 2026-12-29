@@ -220,4 +220,20 @@ public sealed class SeedPlanTests(ITestOutputHelper output)
         added.Find<Order>().Should().HaveCount(3).And.Equal(store.FindSaved<Order>());
         added.Find<Customer>().Should().BeEmpty();
     }
+
+    [Theory]
+    [InlineData(30, 0)]
+    [InlineData(38, 30)]
+    [InlineData(5, -2)]
+    [InlineData(2, 40)]
+    public async Task SeedAsync_SavesEveryRow_WhenColumnScaleIsUnusual(int precision, int scale)
+    {
+        var balance = new SeedColumn { Member = typeof(Customer).GetProperty(nameof(Customer.Balance)), Precision = precision, Scale = scale };
+        var store = new FakeSeedStore(ShopTables.Customers with { Columns = [balance], UniqueConstraints = [] });
+        var plan = new SeedPlan().Add<Customer>(5);
+
+        await plan.SeedAsync(store, _fake, CancellationToken);
+
+        store.FindSaved<Customer>().Should().HaveCount(5);
+    }
 }

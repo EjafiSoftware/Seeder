@@ -25,13 +25,31 @@ internal sealed class DapperTableBuilder(IReadOnlyList<DatabaseTable> definition
         return new DapperTable(definition, columns, description);
     }
 
-    private static Dictionary<string, DapperColumn> CreateColumns(DatabaseTable definition, SqlMapper.ITypeMap typeMap) =>
-        definition.Columns.ToDictionary(column => column.Name, column => CreateColumn(definition, column, typeMap));
-
-    private static DapperColumn CreateColumn(DatabaseTable definition, DatabaseColumn column, SqlMapper.ITypeMap typeMap)
+    private static Dictionary<string, DapperColumn> CreateColumns(DatabaseTable definition, SqlMapper.ITypeMap typeMap)
     {
-        var mapped = typeMap.GetMember(column.Name)?.Property;
-        var member = mapped ?? typeMap.GetMember(column.Name.Replace("_", string.Empty, StringComparison.Ordinal))?.Property;
+        var mapped = definition.Columns.ToDictionary(column => column.Name, column => typeMap.GetMember(column.Name)?.Property);
+        var claimedNames = mapped.Values
+            .Select(member => member?.Name)
+            .ToHashSet();
+        var columns = new Dictionary<string, DapperColumn>();
+        foreach (var column in definition.Columns)
+        {
+            var member = mapped[column.Name] ?? FindWithoutUnderscores(column, typeMap);
+            var isClaimed = mapped[column.Name] is null && !claimedNames.Add(member?.Name);
+            columns[column.Name] = CreateColumn(definition, column, isClaimed ? null : member) with
+            {
+                Alias = mapped[column.Name] is null && !isClaimed ? member?.Name : null,
+            };
+        }
+
+        return columns;
+    }
+
+    private static PropertyInfo? FindWithoutUnderscores(DatabaseColumn column, SqlMapper.ITypeMap typeMap) =>
+        typeMap.GetMember(column.Name.Replace("_", string.Empty, StringComparison.Ordinal))?.Property;
+
+    private static DapperColumn CreateColumn(DatabaseTable definition, DatabaseColumn column, PropertyInfo? member)
+    {
         DatabaseUniqueIndex[] indexes = [.. definition.UniqueIndexes.Where(index => index.ColumnNames.Contains(column.Name))];
         var isKey = Array.Exists(indexes, index => index.IsPrimaryKey);
         var isFilledByDatabase = column.IsIdentity
@@ -50,7 +68,6 @@ internal sealed class DapperTableBuilder(IReadOnlyList<DatabaseTable> definition
         return new DapperColumn(column, description)
         {
             IsReturned = isFilledByDatabase && column.CanReturn && (member is not null || indexes.Length > 0),
-            Alias = mapped is null ? member?.Name : null,
         };
     }
 

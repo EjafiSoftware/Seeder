@@ -18,7 +18,7 @@ public sealed record DatabaseColumn(string Name, string SqlType)
     /// <summary>Whether an insert can't set the column, such as a computed one.</summary>
     public bool IsReadOnly { get; init; }
 
-    /// <summary>Whether an insert can return the column's saved value.</summary>
+    /// <summary>Whether an insert can return the column's saved value. New rows can't link to a key that the database fills and can't return.</summary>
     public bool CanReturn { get; init; } = true;
 
     /// <summary>The longest text or binary value the column holds, or null when it has no limit.</summary>
@@ -27,6 +27,6 @@ public sealed record DatabaseColumn(string Name, string SqlType)
     /// <summary>The total digits a decimal column holds, or null when it has no limit.</summary>
     public int? Precision { get; init; }
 
-    /// <summary>The digits after the decimal point.</summary>
+    /// <summary>The digits after the decimal point. A negative scale rounds to tens, hundreds, and so on.</summary>
     public int Scale { get; init; }
 }

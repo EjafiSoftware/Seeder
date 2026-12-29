@@ -11,4 +11,6 @@ internal sealed class SqliteColumn
     public bool IsNullable { get; set; }
 
     public bool IsKey { get; set; }
+
+    public bool IsRowId { get; set; }
 }

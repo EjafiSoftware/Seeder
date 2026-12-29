@@ -66,7 +66,7 @@ public sealed class SeedPlan
         }
         catch (DbException exception)
         {
-            throw new NotSupportedException(Message, exception);
+            throw new NotSupportedException($"{Message} Looking for a known database failed with: {exception.Message}", exception);
         }
     }
 

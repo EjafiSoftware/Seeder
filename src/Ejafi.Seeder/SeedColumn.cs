@@ -20,6 +20,6 @@ public sealed class SeedColumn
     /// <summary>The total digits a decimal column holds, or null when it has no limit.</summary>
     public int? Precision { get; init; }
 
-    /// <summary>The digits after the decimal point.</summary>
+    /// <summary>The digits after the decimal point. A negative scale rounds to tens, hundreds, and so on.</summary>
     public int Scale { get; init; }
 }

@@ -80,4 +80,86 @@ public sealed class PostgresColumnTests(PostgresServer server, ITestOutputHelper
         var labels = await CountAsync("sales.Label");
         labels.Should().Be(3);
     }
+
+    [Fact]
+    public async Task SeedAsync_KeepsInstant_WhenTimeIsNotUtc()
+    {
+        await Connection.ExecuteAsync("""
+            SET TIME ZONE 'America/New_York';
+            CREATE TABLE sales.Moment (Id serial PRIMARY KEY, At timestamptz NOT NULL);
+            """);
+        var instant = new DateTimeOffset(2024, 5, 1, 7, 0, 0, TimeSpan.Zero);
+        var plan = new SeedPlan()
+            .Add(new Fake<MomentEntity>().With(moment => moment.At, instant.LocalDateTime), 1)
+            .Add(new Fake<MomentEntity>().With(moment => moment.At, instant.DateTime), 1);
+
+        await SeedAsync(plan);
+
+        var saved = await CountAsync("sales.Moment WHERE At = '2024-05-01 07:00:00+00'");
+        saved.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task SeedAsync_KeepsInstant_WhenColumnTypeIsNestedDomain()
+    {
+        await Connection.ExecuteAsync("""
+            SET TIME ZONE 'America/New_York';
+            CREATE DOMAIN sales.instant AS timestamptz;
+            CREATE DOMAIN sales.past_instant AS sales.instant;
+            CREATE TABLE sales.Moment (Id serial PRIMARY KEY, At sales.past_instant NOT NULL);
+            """);
+        var at = new DateTime(2024, 5, 1, 7, 0, 0, DateTimeKind.Utc);
+
+        await SeedAsync(new SeedPlan().Add(new Fake<MomentEntity>().With(moment => moment.At, at), 1));
+
+        var saved = await CountAsync("sales.Moment WHERE At = '2024-05-01 07:00:00+00'");
+        saved.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task SeedAsync_SavesUtcClockTime_WhenOffsetColumnHasNoTimeZone()
+    {
+        await Connection.ExecuteAsync("""
+            SET TIME ZONE 'America/New_York';
+            CREATE TABLE sales.Visit (Id serial PRIMARY KEY, At timestamp NOT NULL);
+            """);
+        var at = new DateTimeOffset(2024, 5, 1, 12, 0, 0, TimeSpan.FromHours(5));
+
+        await SeedAsync(new SeedPlan().Add(new Fake<VisitEntity>().With(visit => visit.At, at), 1));
+
+        var saved = await CountAsync("sales.Visit WHERE At = '2024-05-01 07:00:00'");
+        saved.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task SeedAsync_ConvertsGeneratedValues_WhenPropertyTypesDifferFromColumns()
+    {
+        await Connection.ExecuteAsync("""
+            CREATE TABLE sales.Reading
+            (
+                Id serial,
+                TakenAt timestamptz DEFAULT '2024-05-01 07:00:00+00',
+                TakenOn date GENERATED ALWAYS AS (DATE '2024-05-01') STORED,
+                Words tsvector GENERATED ALWAYS AS ('kettle'::tsvector) STORED,
+                PRIMARY KEY (Id, TakenAt)
+            );
+            """);
+
+        var added = await SeedAsync(new SeedPlan().Add<ReadingEntity>(1));
+
+        var reading = added.Find<ReadingEntity>()[0];
+        reading.TakenAt.Should().Be(new DateTimeOffset(2024, 5, 1, 7, 0, 0, TimeSpan.Zero));
+        reading.TakenOn.Should().Be(new DateTime(2024, 5, 1, 0, 0, 0, DateTimeKind.Unspecified));
+        reading.Words.Should().Be("'kettle'");
+    }
+
+    [Fact]
+    public async Task SeedAsync_RoundsToHundreds_WhenScaleIsNegative()
+    {
+        await Connection.ExecuteAsync("CREATE TABLE sales.Parcel (Id serial PRIMARY KEY, Weight numeric(5, -2) NOT NULL);");
+
+        var added = await SeedAsync(new SeedPlan().Add<ParcelEntity>(5));
+
+        added.Find<ParcelEntity>().Should().HaveCount(5).And.AllSatisfy(parcel => (parcel.Weight % 100).Should().Be(0));
+    }
 }

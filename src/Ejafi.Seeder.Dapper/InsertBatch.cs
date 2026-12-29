@@ -14,7 +14,7 @@ internal sealed class InsertBatch(DapperTable table, IDatabaseBackend backend)
     private int _parameterCount;
 
     public bool CanAdd(DapperRow row) =>
-        row.Table == table && !row.IsWaitingForParent && (_rows.Count + 1) * table.Columns.Count <= backend.MaxParameters;
+        _rows.Count == 0 || (row.Table == table && !row.IsWaitingForParent && (_rows.Count + 1) * table.Columns.Count <= backend.MaxParameters);
 
     public void Add(DapperRow row)
     {
@@ -27,25 +27,38 @@ internal sealed class InsertBatch(DapperTable table, IDatabaseBackend backend)
     {
         var sql = backend.FormatInsert(new InsertCommand(table.Definition, _insertRows, [.. _returnedColumns.Select(column => column.Definition)]));
         await using var reader = await session.Database.Connection.ExecuteReaderAsync(session.CreateCommand(sql, _parameters, cancellationToken));
+        var returnedRows = 0;
         do
         {
-            await AcceptResultAsync(reader, cancellationToken);
+            returnedRows += await AcceptResultAsync(reader, cancellationToken);
         }
         while (await reader.NextResultAsync(cancellationToken));
+
+        if (_returnedColumns.Length > 0 && returnedRows != _rows.Count)
+        {
+            var rowType = table.Description.RowType;
+            throw new SeedException(rowType, $"The database returned {returnedRows} of {_rows.Count} new {rowType.Name} rows. A trigger may have discarded the others.");
+        }
     }
 
     private static bool HasPositions(DbDataReader reader) =>
         reader.FieldCount > 0 && string.Equals(reader.GetName(0), InsertCommand.PositionColumn, StringComparison.OrdinalIgnoreCase);
 
-    private async Task AcceptResultAsync(DbDataReader reader, CancellationToken cancellationToken)
+    private async Task<int> AcceptResultAsync(DbDataReader reader, CancellationToken cancellationToken)
     {
+        if (!HasPositions(reader))
+        {
+            return 0;
+        }
+
+        var count = 0;
         while (await reader.ReadAsync(cancellationToken))
         {
-            if (HasPositions(reader))
-            {
-                AcceptRow(reader);
-            }
+            AcceptRow(reader);
+            count++;
         }
+
+        return count;
     }
 
     private void AcceptRow(DbDataReader reader)

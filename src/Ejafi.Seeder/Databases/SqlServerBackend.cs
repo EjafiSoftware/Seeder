@@ -148,17 +148,17 @@ public sealed class SqlServerBackend : IDatabaseBackend
             t.name AS TableName,
             fk.name AS ForeignKeyName,
             c.name AS ColumnName,
-            ps.name AS ParentSchema,
-            p.name AS ParentTable,
-            pc.name AS ParentColumnName
+            COALESCE(ps.name, N'') AS ParentSchema,
+            COALESCE(p.name, fk.name) AS ParentTable,
+            COALESCE(pc.name, N'') AS ParentColumnName
         FROM sys.tables AS t
         INNER JOIN sys.schemas AS s ON s.schema_id = t.schema_id
         INNER JOIN sys.foreign_keys AS fk ON fk.parent_object_id = t.object_id
         INNER JOIN sys.foreign_key_columns AS fkc ON fkc.constraint_object_id = fk.object_id
         INNER JOIN sys.columns AS c ON c.object_id = fkc.parent_object_id AND c.column_id = fkc.parent_column_id
-        INNER JOIN sys.tables AS p ON p.object_id = fkc.referenced_object_id
-        INNER JOIN sys.schemas AS ps ON ps.schema_id = p.schema_id
-        INNER JOIN sys.columns AS pc ON pc.object_id = fkc.referenced_object_id AND pc.column_id = fkc.referenced_column_id
+        LEFT JOIN sys.tables AS p ON p.object_id = fkc.referenced_object_id
+        LEFT JOIN sys.schemas AS ps ON ps.schema_id = p.schema_id
+        LEFT JOIN sys.columns AS pc ON pc.object_id = fkc.referenced_object_id AND pc.column_id = fkc.referenced_column_id
         WHERE {filter}
         ORDER BY fk.object_id, fkc.constraint_column_id;
         """;

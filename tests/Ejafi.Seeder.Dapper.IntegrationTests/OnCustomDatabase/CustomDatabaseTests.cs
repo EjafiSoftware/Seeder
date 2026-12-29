@@ -14,6 +14,7 @@ public sealed class CustomDatabaseTests(ITestOutputHelper output) : IAsyncLifeti
             stock_item_id INTEGER PRIMARY KEY,
             warehouse_bin_id INTEGER NOT NULL REFERENCES warehouse_bin (warehouse_bin_id)
         );
+        CREATE TABLE tenant (id INTEGER PRIMARY KEY);
         """;
 
     private readonly SqliteConnection _connection = new("Data Source=:memory:");
@@ -53,5 +54,45 @@ public sealed class CustomDatabaseTests(ITestOutputHelper output) : IAsyncLifeti
         var seed = () => plan.SeedAsync(_connection, _fake, CancellationToken);
 
         await seed.Should().ThrowAsync<NotSupportedException>();
+    }
+
+    [Fact]
+    public async Task SeedAsync_SavesEveryRow_WhenBackendAllowsOneParameter()
+    {
+        var plan = new SeedPlan()
+            .UseBackend(new SqliteBackend { MaxParameters = 1 })
+            .Add<WarehouseBin>(3);
+
+        await plan.SeedAsync(_connection, _fake, CancellationToken);
+
+        var bins = await _connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM warehouse_bin;");
+        bins.Should().Be(3);
+    }
+
+    [Fact]
+    public async Task SeedAsync_SavesEveryRow_WhenDatabaseFillsEveryColumn()
+    {
+        var plan = new SeedPlan()
+            .UseBackend(new SqliteBackend())
+            .Add<TenantEntity>(3);
+
+        await plan.SeedAsync(_connection, _fake, CancellationToken);
+
+        var tenants = await _connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM tenant;");
+        tenants.Should().Be(3);
+    }
+
+    [Fact]
+    public async Task SeedAsync_ThrowsForParent_WhenDatabaseCannotReturnItsKey()
+    {
+        var plan = new SeedPlan()
+            .UseBackend(new SqliteBackend { CanReturnKeys = false })
+            .Add<WarehouseBin>(1)
+            .Add<StockItem>(1);
+
+        var seed = () => plan.SeedAsync(_connection, _fake, CancellationToken);
+
+        var failure = await seed.Should().ThrowAsync<SeedException>();
+        failure.Which.RowType.Should().Be<WarehouseBin>();
     }
 }

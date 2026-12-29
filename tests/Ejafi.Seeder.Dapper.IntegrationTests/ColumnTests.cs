@@ -94,4 +94,22 @@ public abstract class ColumnTests(DatabaseServer server, ITestOutputHelper outpu
 
         added.Find<ProductEntity>().Select(product => product.Label).Should().Equal("#Kettle", "#Kettle");
     }
+
+    [Fact]
+    public async Task SeedAsync_LeavesOldColumnEmpty_WhenNamesDifferOnlyByUnderscore()
+    {
+        await Connection.ExecuteAsync("CREATE TABLE sales.Account (Account_Id int NULL, AccountId int NOT NULL PRIMARY KEY);");
+        await SeedAsync(new SeedPlan().Add(CreateAccounts(1), 3));
+        var plan = new SeedPlan()
+            .UseExisting<AccountEntity>()
+            .Add(CreateAccounts(4), 1);
+
+        await SeedAsync(plan);
+
+        var accounts = await CountAsync("sales.Account WHERE Account_Id IS NULL");
+        accounts.Should().Be(4);
+    }
+
+    private static Fake<AccountEntity> CreateAccounts(int firstId) =>
+        new Fake<AccountEntity>().With(account => account.AccountId, fake => firstId + fake.Index);
 }

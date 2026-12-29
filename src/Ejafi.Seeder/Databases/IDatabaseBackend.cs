@@ -3,10 +3,10 @@ namespace Ejafi.Seeder.Databases;
 /// <summary>Teaches Seeder one kind of database, for every ORM package that reads the schema from the database. Add your own with <see cref="SeedPlan.UseBackend"/>.</summary>
 public interface IDatabaseBackend
 {
-    /// <summary>The most parameters to put in one insert command.</summary>
+    /// <summary>The most parameters to put in one insert command, counting one for each column of each row. A command always holds at least one row.</summary>
     int MaxParameters { get; }
 
-    /// <summary>Whether the session's database is the kind this backend handles.</summary>
+    /// <summary>Whether the session's database is the kind this backend handles. It must return false for any other database, so check the connection's type or run only SQL that works everywhere, because a failed command can end the caller's transaction.</summary>
     Task<bool> IsSupportedAsync(DatabaseSession session, CancellationToken cancellationToken);
 
     /// <summary>Lists the tables that rows can be added to, leaving out the database's own.</summary>

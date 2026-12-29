@@ -2,7 +2,7 @@ using System.Data;
 
 namespace Ejafi.Seeder.Databases;
 
-/// <summary>Handles PostgreSQL 13 or later, and databases that share its catalog. Seeder uses it without being told to.</summary>
+/// <summary>Handles PostgreSQL 13 or later. Seeder uses it without being told to.</summary>
 public sealed class PostgreSqlBackend : IDatabaseBackend
 {
     private const string TimestampWithTimeZone = "timestamp with time zone";
@@ -60,11 +60,19 @@ public sealed class PostgreSqlBackend : IDatabaseBackend
         ArgumentNullException.ThrowIfNull(column);
         return value switch
         {
-            DateTime time when column.SqlType != TimestampWithTimeZone => new(DateTime.SpecifyKind(time, DateTimeKind.Unspecified), DbType.DateTime2),
-            DateTimeOffset time => new(time.ToUniversalTime()),
+            DateTime time when column.SqlType == TimestampWithTimeZone => new(ConvertToUtc(time)),
+            DateTime time => CreateClockTime(time),
+            DateTimeOffset time when column.SqlType == TimestampWithTimeZone => new(time.ToUniversalTime()),
+            DateTimeOffset time => CreateClockTime(time.UtcDateTime),
             _ => new(value),
         };
     }
+
+    private static DateTime ConvertToUtc(DateTime time) =>
+        time.Kind == DateTimeKind.Local ? time.ToUniversalTime() : DateTime.SpecifyKind(time, DateTimeKind.Utc);
+
+    private static DatabaseParameter CreateClockTime(DateTime time) =>
+        new(DateTime.SpecifyKind(time, DateTimeKind.Unspecified), DbType.DateTime2);
 
     private static string FormatRow(InsertCommand command, int position)
     {
@@ -91,7 +99,7 @@ public sealed class PostgreSqlBackend : IDatabaseBackend
             n.nspname::text AS "TableSchema",
             t.relname::text AS "TableName",
             a.attname::text AS "Name",
-            pg_catalog.format_type(CASE WHEN types.typtype = 'd' THEN types.typbasetype ELSE a.atttypid END, -1) AS "SqlType",
+            pg_catalog.format_type(base.oid, -1) AS "SqlType",
             described.is_nullable = 'YES' AS "IsNullable",
             a.attidentity <> '' AS "IsIdentity",
             COALESCE(described.column_default LIKE 'nextval(%', false) AS "HasSequenceDefault",
@@ -100,11 +108,25 @@ public sealed class PostgreSqlBackend : IDatabaseBackend
             true AS "CanReturn",
             described.character_maximum_length::int AS "MaxLength",
             CASE WHEN described.data_type = 'numeric' THEN described.numeric_precision::int END AS "Precision",
-            described.numeric_scale::int AS "Scale"
+            CASE
+                WHEN described.data_type = 'numeric' THEN (described.numeric_scale::int # 1024) - 1024
+            END AS "Scale"
         FROM pg_catalog.pg_class AS t
         INNER JOIN pg_catalog.pg_namespace AS n ON n.oid = t.relnamespace
         INNER JOIN pg_catalog.pg_attribute AS a ON a.attrelid = t.oid AND a.attnum > 0 AND NOT a.attisdropped
-        INNER JOIN pg_catalog.pg_type AS types ON types.oid = a.atttypid
+        CROSS JOIN LATERAL
+        (
+            WITH RECURSIVE types AS
+            (
+                SELECT oid, typtype, typbasetype FROM pg_catalog.pg_type WHERE oid = a.atttypid
+                UNION ALL
+                SELECT parent.oid, parent.typtype, parent.typbasetype
+                FROM types
+                INNER JOIN pg_catalog.pg_type AS parent ON parent.oid = types.typbasetype
+                WHERE types.typtype = 'd'
+            )
+            SELECT oid FROM types WHERE typtype <> 'd'
+        ) AS base
         INNER JOIN information_schema.columns AS described
             ON described.table_schema = n.nspname AND described.table_name = t.relname AND described.column_name = a.attname
         WHERE {filter}
