@@ -1,6 +1,6 @@
 namespace Ejafi.Seeder;
 
-/// <summary>Holds the rows a plan added, so a test can read the keys and links they were saved with.</summary>
+/// <summary>Holds the rows that a plan's <c>Add</c> calls made, so a test can read the keys and links they were saved with. A row that a recipe attaches through a navigation isn't included, and the row it is attached to refers to it.</summary>
 public sealed class AddedRows
 {
     private readonly IReadOnlyList<object> _rows;
