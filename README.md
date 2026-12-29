@@ -22,6 +22,23 @@ await _shop.SeedAsync(context, new Fake(clock, seed: 42), cancellationToken);
 
 The order of the lines doesn't matter. A recipe takes precedence wherever it sets a value, including a foreign key or a navigation. `UseExisting` links new rows to rows that are already saved.
 
+## Setting up a few specific rows
+
+Give each row its own recipe and a count of 1. `SeedAsync` returns the rows it added, with their saved keys and links.
+
+```csharp
+var jobs = new Fake<Job>();
+var plan = new SeedPlan()
+    .Add<Customer>(1)
+    .Add(jobs.With(job => job.Status, JobStatus.Leased).With(job => job.LeaseExpiresAt, now.AddMinutes(-5)), 1)
+    .Add(jobs.With(job => job.Status, JobStatus.Pending).With(job => job.LeaseExpiresAt, (DateTime?)null), 1);
+
+var added = await plan.SeedAsync(context, new Fake(clock, seed: 42), cancellationToken);
+var expiredJob = added.Find<Job>()[0];
+```
+
+Rows of the same type keep the plan's order, so the first job is the leased one.
+
 ## Limits
 
 - Check constraints aren't read, so those columns need a recipe rule.

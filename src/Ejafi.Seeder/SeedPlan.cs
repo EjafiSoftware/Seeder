@@ -27,9 +27,9 @@ public sealed class SeedPlan
         where T : class =>
         new() { _loaders = [.. _loaders, ExistingRows.LoadAsync<T>], _steps = _steps };
 
-    /// <summary>Fills the database behind <paramref name="store"/>, parents first, in whatever order the plan lists them. Tests call the extension method in their ORM's package instead.</summary>
+    /// <summary>Fills the database behind <paramref name="store"/>, parents first, in whatever order the plan lists them, and returns the rows it added. Tests call the extension method in their ORM's package instead.</summary>
     /// <exception cref="SeedException">The model needs a row that the plan can't supply.</exception>
-    public async Task SeedAsync(ISeedStore store, Fake fake, CancellationToken cancellationToken)
+    public async Task<AddedRows> SeedAsync(ISeedStore store, Fake fake, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(fake);
@@ -45,5 +45,6 @@ public sealed class SeedPlan
         }
 
         await store.SaveAsync(cancellationToken);
+        return new AddedRows(rows.Added);
     }
 }

@@ -22,6 +22,7 @@ internal sealed class AddStep<T>(Fake<T> recipe, int count) : SeedStep(typeof(T)
             if (isPlaced)
             {
                 store.Add(row);
+                rows.RecordAdded(instance);
             }
         });
         for (var i = 0; i < count; i++)
