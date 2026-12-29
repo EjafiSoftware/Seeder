@@ -1,3 +1,4 @@
+using System.Data;
 using System.Data.Common;
 using System.Globalization;
 using System.Text;
@@ -10,7 +11,7 @@ internal sealed class InsertBatch(DapperTable table)
     private const int MaxParameters = 2000;
     private const string PositionName = "Position";
 
-    private readonly DapperColumn[] _generatedColumns = [.. table.Columns.Where(column => column.Description.IsFilledByDatabase)];
+    private readonly DapperColumn[] _generatedColumns = [.. table.Columns.Where(column => column.IsReadBack)];
     private readonly List<DapperRow> _rows = [];
     private readonly DynamicParameters _parameters = new();
     private readonly StringBuilder _sql = new();
@@ -61,6 +62,9 @@ internal sealed class InsertBatch(DapperTable table)
 
     private static string FormatGeneratedName(int index) => string.Create(CultureInfo.InvariantCulture, $"Generated{index}");
 
+    private static DbType? FindParameterType(object value) =>
+        value is DateTime && !SqlMapper.HasTypeHandler(typeof(DateTime)) ? DbType.DateTime2 : null;
+
     private string FormatOutput() =>
         _generatedColumns.Length == 0
             ? string.Empty
@@ -82,7 +86,7 @@ internal sealed class InsertBatch(DapperTable table)
 
         var name = string.Create(CultureInfo.InvariantCulture, $"@p{_parameterCount}");
         _parameterCount++;
-        _parameters.Add(name, value);
+        _parameters.Add(name, value, FindParameterType(value));
         return name;
     }
 

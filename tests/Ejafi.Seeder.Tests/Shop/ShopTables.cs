@@ -20,6 +20,7 @@ internal static class ShopTables
         [
             _customerId,
             new SeedColumn { Member = typeof(Customer).GetProperty(nameof(Customer.Name)), MaxLength = 3 },
+            new SeedColumn { Member = typeof(Customer).GetProperty(nameof(Customer.Photo)), MaxLength = 2 },
             new SeedColumn { Member = typeof(Customer).GetProperty(nameof(Customer.Balance)), Precision = 4, Scale = 2 },
         ],
         ForeignKeys = [],

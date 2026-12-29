@@ -6,5 +6,7 @@ internal sealed class Customer
 
     public required string Name { get; set; }
 
+    public byte[] Photo { get; set; } = [];
+
     public decimal Balance { get; set; }
 }

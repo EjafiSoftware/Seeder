@@ -54,4 +54,22 @@ public sealed class TableNameTests(SqlServer server, ITestOutputHelper output) :
         var failure = await seed.Should().ThrowAsync<SeedException>();
         failure.Which.RowType.Should().Be<OrderEntity>();
     }
+
+    [Fact]
+    public async Task SeedAsync_UsesCurrentTable_WhenHistoryTableHasSameName()
+    {
+        await SeedAsync(new SeedPlan().Add<ShelfEntity>(2));
+
+        var shelves = await CountAsync("sales.Shelf");
+        shelves.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task SeedAsync_ThrowsForType_WhenTypeIsCalledEntity()
+    {
+        var seed = () => SeedAsync(new SeedPlan().Add<Entity>(1));
+
+        var failure = await seed.Should().ThrowAsync<SeedException>();
+        failure.Which.RowType.Should().Be<Entity>();
+    }
 }

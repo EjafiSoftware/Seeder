@@ -43,4 +43,17 @@ public sealed class UniqueIndexTests(SqlServer server, ITestOutputHelper output)
         var customers = await CountAsync("sales.Customer");
         customers.Should().Be(25);
     }
+
+    [Fact]
+    public async Task SeedAsync_LeavesOneLinkNull_WhenUniqueIndexFiltersAnotherColumn()
+    {
+        var plan = new SeedPlan()
+            .Add<CustomerEntity>(30)
+            .Add(new Fake<BadgeEntity>().With(badge => badge.IsDeleted, false), 31);
+
+        await SeedAsync(plan);
+
+        var unlinked = await CountAsync("sales.Badge WHERE CustomerId IS NULL");
+        unlinked.Should().Be(1);
+    }
 }

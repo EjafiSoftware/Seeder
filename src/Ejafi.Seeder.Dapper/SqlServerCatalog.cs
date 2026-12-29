@@ -13,7 +13,7 @@ internal sealed class SqlServerCatalog(DbConnection connection, DbTransaction tr
             QUOTENAME(s.name) + N'.' + QUOTENAME(t.name) AS QuotedName
         FROM sys.tables AS t
         INNER JOIN sys.schemas AS s ON s.schema_id = t.schema_id
-        WHERE t.is_ms_shipped = 0;
+        WHERE t.is_ms_shipped = 0 AND t.temporal_type <> 1;
         """;
 
     private const string DetailsSql = """
@@ -29,14 +29,19 @@ internal sealed class SqlServerCatalog(DbConnection connection, DbTransaction tr
             c.is_nullable AS IsNullable,
             c.is_identity AS IsIdentity,
             CAST(CASE
-                WHEN c.is_identity = 1 OR c.is_computed = 1 OR c.generated_always_type <> 0 OR types.name = N'timestamp' THEN 1
-                WHEN c.default_object_id <> 0 AND keys.column_id IS NOT NULL THEN 1
+                WHEN c.is_computed = 1 OR c.generated_always_type <> 0 OR types.name = N'timestamp' THEN 1
                 ELSE 0
-            END AS bit) AS IsFilledByDatabase,
+            END AS bit) AS IsReadOnly,
+            CAST(CASE
+                WHEN COLUMNPROPERTY(c.object_id, c.name, 'UserDataAccess') = 1 THEN 0
+                WHEN COLUMNPROPERTY(c.object_id, c.name, 'SystemDataAccess') = 1 THEN 0
+                ELSE 1
+            END AS bit) AS CanOutput,
+            CAST(CASE WHEN c.default_object_id <> 0 THEN 1 ELSE 0 END AS bit) AS HasDefault,
             CASE
                 WHEN c.max_length = -1 THEN NULL
                 WHEN types.name IN (N'nchar', N'nvarchar') THEN c.max_length / 2
-                WHEN types.name IN (N'char', N'varchar') THEN CAST(c.max_length AS int)
+                WHEN types.name IN (N'char', N'varchar', N'binary', N'varbinary') THEN CAST(c.max_length AS int)
             END AS MaxLength,
             CASE
                 WHEN types.name IN (N'decimal', N'numeric', N'money', N'smallmoney') THEN CAST(c.precision AS int)
@@ -48,10 +53,7 @@ internal sealed class SqlServerCatalog(DbConnection connection, DbTransaction tr
         CROSS APPLY sys.dm_exec_describe_first_result_set(
             N'SELECT * FROM ' + QUOTENAME(s.name) + N'.' + QUOTENAME(t.name), NULL, 0) AS described
         LEFT JOIN sys.types AS types ON types.user_type_id = c.system_type_id
-        LEFT JOIN sys.indexes AS i ON i.object_id = t.object_id AND i.is_primary_key = 1
-        LEFT JOIN sys.index_columns AS keys
-            ON keys.object_id = i.object_id AND keys.index_id = i.index_id AND keys.column_id = c.column_id AND keys.key_ordinal > 0
-        WHERE t.object_id IN @tableIds AND described.name = c.name
+        WHERE t.object_id IN @tableIds AND described.name COLLATE DATABASE_DEFAULT = c.name
         ORDER BY c.object_id, c.column_id;
 
         SELECT
@@ -59,9 +61,13 @@ internal sealed class SqlServerCatalog(DbConnection connection, DbTransaction tr
             i.index_id AS IndexId,
             ic.column_id AS ColumnId,
             i.is_primary_key AS IsPrimaryKey,
-            i.has_filter AS IsFiltered
+            CAST(CASE
+                WHEN CHARINDEX(QUOTENAME(c.name) + N' IS NOT NULL', i.filter_definition) > 0 THEN 1
+                ELSE 0
+            END AS bit) AS IsNullFilteredOut
         FROM sys.indexes AS i
         INNER JOIN sys.index_columns AS ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
+        INNER JOIN sys.columns AS c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
         WHERE i.object_id IN @tableIds AND i.is_unique = 1 AND ic.key_ordinal > 0
         ORDER BY i.object_id, i.index_id, ic.key_ordinal;
 

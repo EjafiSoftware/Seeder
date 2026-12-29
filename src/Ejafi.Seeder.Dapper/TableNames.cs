@@ -28,7 +28,8 @@ internal static class TableNames
 
     private static bool IsNamedAfter(Type rowType, CatalogTable table)
     {
-        var singular = rowType.Name.EndsWith(EntitySuffix, StringComparison.Ordinal) ? rowType.Name[..^EntitySuffix.Length] : rowType.Name;
+        var hasSuffix = rowType.Name.Length > EntitySuffix.Length && rowType.Name.EndsWith(EntitySuffix, StringComparison.Ordinal);
+        var singular = hasSuffix ? rowType.Name[..^EntitySuffix.Length] : rowType.Name;
         string[] names = [singular, $"{singular}s", $"{singular}es", $"{singular[..^1]}ies"];
         return names.Contains(table.Name.Replace("_", string.Empty, StringComparison.Ordinal), StringComparer.OrdinalIgnoreCase);
     }

@@ -145,4 +145,32 @@ public sealed class LinkTests(SqlServer server, ITestOutputHelper output) : Shop
 
         added.Find<OrderEntity>().Select(order => order.CustomerId).Should().HaveCount(4).And.AllBeEquivalentTo(customerId);
     }
+
+    [Fact]
+    public async Task SeedAsync_LinksToSavedRecords_WhenColumnOrderDiffersFromConstructor()
+    {
+        await SeedAsync(new SeedPlan().Add<CountryRecord>(3));
+        var plan = new SeedPlan()
+            .UseExisting<CountryRecord>()
+            .Add<CityEntity>(5);
+
+        await SeedAsync(plan);
+
+        var cities = await CountAsync("sales.City");
+        cities.Should().Be(5);
+    }
+
+    [Fact]
+    public async Task SeedAsync_ThrowsForParent_WhenSavedParentHasNoKeyProperty()
+    {
+        await SeedAsync(new SeedPlan().Add<CustomerEntity>(1));
+        var plan = new SeedPlan()
+            .UseExisting<CustomerWithoutKey>()
+            .Add<OrderEntity>(1);
+
+        var seed = () => SeedAsync(plan);
+
+        var failure = await seed.Should().ThrowAsync<SeedException>();
+        failure.Which.RowType.Should().Be<CustomerWithoutKey>();
+    }
 }

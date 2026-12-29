@@ -11,7 +11,7 @@ internal sealed class DapperRow(object instance, DapperTable table) : ISeedRow
     public bool IsWaitingForParent => _values.Values.Any(value => value is GeneratedValue { IsAssigned: false } key && key.Row != this);
 
     public IEnumerable<DapperColumn> SuppliedColumns =>
-        Table.Columns.Where(column => !IsLeftToDatabase(column.Description) && HasValue(column.Description));
+        Table.Columns.Where(column => !column.Definition.IsReadOnly && !IsLeftToDatabase(column.Description) && HasValue(column.Description));
 
     public object? GetValue(SeedColumn column) =>
         _values.TryGetValue(column, out var value) ? value : column.Member?.GetValue(instance);
@@ -19,14 +19,23 @@ internal sealed class DapperRow(object instance, DapperTable table) : ISeedRow
     public void SetValue(SeedColumn column, object? value)
     {
         _values[column] = value;
-        if (value is not GeneratedValue && column.Member is { } member)
+        if (column.Member is { } member)
         {
-            member.SetValue(instance, ConvertTo(member.PropertyType, value));
+            member.SetValue(instance, value is GeneratedValue ? null : ConvertTo(member.PropertyType, value));
         }
     }
 
-    public void CopyKey(SeedColumn column, ISeedRow parent, SeedColumn parentColumn) =>
+    public void CopyKey(SeedColumn column, ISeedRow parent, SeedColumn parentColumn)
+    {
+        var parentRow = (DapperRow)parent;
+        if (!parentRow.HasValue(parentColumn))
+        {
+            var parentType = parentRow.Table.Description.RowType;
+            throw new SeedException(parentType, $"{parentType.Name} needs a property for each key column that {Table.QuotedName} links to.");
+        }
+
         SetValue(column, parent.GetValue(parentColumn));
+    }
 
     public void LeaveToDatabase(SeedColumn column) => SetValue(column, new GeneratedValue(this));
 
@@ -46,8 +55,9 @@ internal sealed class DapperRow(object instance, DapperTable table) : ISeedRow
         if (GetValue(column) is GeneratedValue generated)
         {
             generated.Assign(value);
-            SetValue(column, value);
         }
+
+        SetValue(column, value);
     }
 
     private static object? ConvertTo(Type memberType, object? value)

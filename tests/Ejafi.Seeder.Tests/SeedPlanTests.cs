@@ -185,6 +185,17 @@ public sealed class SeedPlanTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public async Task SeedAsync_ShortensBytes_WhenColumnHasMaxLength()
+    {
+        var store = new FakeSeedStore(ShopTables.Customers);
+        var plan = new SeedPlan().Add<Customer>(20);
+
+        await plan.SeedAsync(store, _fake, CancellationToken);
+
+        store.FindSaved<Customer>().Max(customer => customer.Photo.Length).Should().Be(2);
+    }
+
+    [Fact]
     public async Task SeedAsync_ScalesNumbersDown_WhenColumnHasPrecision()
     {
         var store = new FakeSeedStore(ShopTables.Customers);

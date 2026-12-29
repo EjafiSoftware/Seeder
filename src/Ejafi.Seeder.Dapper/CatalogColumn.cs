@@ -8,7 +8,9 @@ internal sealed record CatalogColumn(
     string SqlType,
     bool IsNullable,
     bool IsIdentity,
-    bool IsFilledByDatabase,
+    bool IsReadOnly,
+    bool CanOutput,
+    bool HasDefault,
     int? MaxLength,
     int? Precision,
     int Scale);

@@ -36,7 +36,7 @@ await _shop.SeedAsync(connection, new Fake(clock, seed: 42), cancellationToken);
 Seeder reads keys, unique indexes, and column limits from the database, so you don't describe your tables.
 
 - **Tables:** `OrderEntity` and `Order` both match a table called `Order`, `Orders`, or `order`, in any schema. For any other name, or when two schemas have the table, put `[Table("PurchaseOrder", Schema = "sales")]` on the type.
-- **Columns:** Each column fills the property that Dapper maps it to, including through your own type maps and `MatchNamesWithUnderscores`. A property without a column stays empty unless a recipe sets it.
+- **Columns:** Each column fills the property that Dapper maps it to, including through your own type maps and `MatchNamesWithUnderscores`. The property needs a setter, which can be `init`. A property without a column stays empty unless a recipe sets it.
 - **Transactions:** Seeder saves everything in one transaction. If you've already started one, pass it instead of the connection, and you decide whether to commit it. An open `TransactionScope` works too.
 - **Missing parents:** When the plan leaves out a parent table, an optional link stays null and a required one needs a recipe rule.
 
@@ -64,6 +64,9 @@ Rows of the same type keep the plan's order, so the first order is the shipped o
 - `WithType` in a recipe counts as setting every member of that type, so `WithType<int>` turns off linking for `int` foreign keys.
 - Many-to-many relationships need a join class, and column limits inside owned types aren't applied.
 - With Dapper, each type fills one table, and a plan can use one type for each table.
+- With Dapper, a filtered unique index counts as if it covered every row, except that nulls it filters out can repeat.
+- With Dapper, an enum saves as its number, so a text column for one needs a property of type `string`.
+- With Dapper, a computed column that calls a function which reads data isn't returned, so its property stays at its default.
 - With Dapper, a recipe links a row to a chosen parent by setting the foreign key, not a navigation property.
 
 ## Adding an ORM

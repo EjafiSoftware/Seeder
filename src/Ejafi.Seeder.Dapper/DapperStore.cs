@@ -45,9 +45,8 @@ internal sealed class DapperStore(DbConnection connection, DbTransaction transac
 
     private static string FormatSelect(DapperTable table)
     {
-        var columns = table.Columns.Where(column => column.Description.Member is not null);
         var order = table.KeyColumns.Count == 0 ? string.Empty : $"ORDER BY {FormatNames(table.KeyColumns)}";
-        return $"SELECT TOP (@maxRows) {FormatNames(columns)} FROM {table.QuotedName} {order};";
+        return $"SELECT TOP (@maxRows) {FormatNames(LoadedColumns.Find(table))} FROM {table.QuotedName} {order};";
     }
 
     private static string FormatNames(IEnumerable<DapperColumn> columns) =>

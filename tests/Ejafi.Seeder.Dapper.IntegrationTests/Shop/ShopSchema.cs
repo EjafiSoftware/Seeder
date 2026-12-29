@@ -103,6 +103,53 @@ internal static class ShopSchema
         CREATE TABLE sales.Invoice (Id int IDENTITY PRIMARY KEY);
         CREATE TABLE archive.Invoice (Id int IDENTITY PRIMARY KEY);
         CREATE TABLE sales.OrderAudit (OrderId bigint NOT NULL);
+        CREATE TABLE sales.Badge
+        (
+            Id int IDENTITY PRIMARY KEY,
+            CustomerId int NULL REFERENCES sales.Customer,
+            IsDeleted bit NOT NULL
+        );
+        CREATE UNIQUE INDEX IX_Badge_CustomerId ON sales.Badge (CustomerId) WHERE IsDeleted = 0;
+        CREATE TABLE sales.Shelf
+        (
+            Id int IDENTITY PRIMARY KEY,
+            Height int NOT NULL,
+            ValidFrom datetime2 GENERATED ALWAYS AS ROW START NOT NULL,
+            ValidTo datetime2 GENERATED ALWAYS AS ROW END NOT NULL,
+            PERIOD FOR SYSTEM_TIME (ValidFrom, ValidTo)
+        )
+        WITH (SYSTEM_VERSIONING = ON (HISTORY_TABLE = archive.Shelf));
+        CREATE TABLE sales.Country
+        (
+            Name nvarchar(60) NOT NULL,
+            Id int IDENTITY PRIMARY KEY
+        );
+        CREATE TABLE sales.City
+        (
+            Id int IDENTITY PRIMARY KEY,
+            CountryId int NOT NULL REFERENCES sales.Country
+        );
+        """;
+
+    public const string FunctionSql = """
+        CREATE FUNCTION sales.CountTenants() RETURNS int AS
+        BEGIN
+            RETURN (SELECT COUNT(*) FROM sales.Tenant);
+        END;
+        """;
+
+    public const string ProductSql = """
+        CREATE TABLE sales.Product
+        (
+            Id int IDENTITY PRIMARY KEY,
+            RowGuid uniqueidentifier ROWGUIDCOL NOT NULL DEFAULT NEWID() UNIQUE,
+            Name nvarchar(50) NOT NULL,
+            Label AS N'#' + Name,
+            TenantCount AS sales.CountTenants(),
+            Path AS CAST(N'/1/' AS hierarchyid),
+            Checksum varbinary(8) NOT NULL,
+            Version rowversion NOT NULL
+        );
         """;
 
     public const string TriggerSql = """
