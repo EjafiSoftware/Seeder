@@ -156,4 +156,19 @@ public sealed class SeedPlanTests(ITestOutputHelper output)
 
         store.FindSaved<Customer>().Max(customer => customer.Balance).Should().BeInRange(0.01m, 99.99m);
     }
+
+    [Fact]
+    public async Task SeedAsync_ReturnsOnlyAddedRows_WhenPlanUsesExisting()
+    {
+        var customer = _fake.Make<Customer>();
+        var store = new FakeSeedStore(ShopTables.Customers, ShopTables.Coupons, ShopTables.Orders) { Existing = [customer] };
+        var plan = new SeedPlan()
+            .Add<Order>(3)
+            .UseExisting<Customer>();
+
+        var added = await plan.SeedAsync(store, _fake, CancellationToken);
+
+        added.Find<Order>().Should().HaveCount(3).And.Equal(store.FindSaved<Order>());
+        added.Find<Customer>().Should().BeEmpty();
+    }
 }

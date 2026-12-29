@@ -17,6 +17,6 @@ public interface ISeedStore
     /// <summary>Queues a finished row. Parents are queued before their children.</summary>
     void Add(ISeedRow row);
 
-    /// <summary>Saves every queued row in one transaction.</summary>
+    /// <summary>Saves every queued row in one transaction, then writes the values it saved to each wrapped object, including keys the database assigned.</summary>
     Task SaveAsync(CancellationToken cancellationToken);
 }

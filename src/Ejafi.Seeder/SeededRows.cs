@@ -4,11 +4,16 @@ internal sealed class SeededRows
 {
     private readonly Dictionary<Type, List<ISeedRow>> _rowsByType = [];
     private readonly Dictionary<SeedUniqueConstraint, TakenValues> _takenValues = [];
+    private readonly List<object> _added = [];
+
+    public IReadOnlyList<object> Added => _added;
 
     public TakenValues[] FindTakenValues(SeedTable table) =>
         [.. table.UniqueConstraints.Select(FindTakenValues)];
 
     public IReadOnlyList<ISeedRow> Find(Type rowType) => _rowsByType.GetValueOrDefault(rowType, []);
+
+    public void RecordAdded(object instance) => _added.Add(instance);
 
     public void Record(Type rowType, ISeedRow row)
     {

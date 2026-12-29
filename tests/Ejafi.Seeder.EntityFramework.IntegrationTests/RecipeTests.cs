@@ -49,4 +49,26 @@ public sealed class RecipeTests(PostgresServer server, ITestOutputHelper output)
 
         second.Coupons.Local.Select(coupon => coupon.Id).Should().BeEquivalentTo(firstIds);
     }
+
+    [Fact]
+    public async Task SeedAsync_ReturnsRowsWithSavedKeysInPlanOrder_WhenRecipesShareType()
+    {
+        var first = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var second = new DateTime(2025, 1, 2, 0, 0, 0, DateTimeKind.Utc);
+        var orders = new Fake<OrderEntity>();
+        var plan = new SeedPlan()
+            .Add(orders.With(order => order.PlacedAt, first), 1)
+            .Add(orders.With(order => order.PlacedAt, second), 1)
+            .Add<CustomerEntity>(1);
+        await using var seeding = OpenDatabase();
+
+        var added = await plan.SeedAsync(seeding, CreateFake(), CancellationToken);
+
+        await using var context = OpenDatabase();
+        var saved = await context.Orders
+            .OrderBy(order => order.PlacedAt)
+            .Select(order => new { order.Id, order.CustomerId, order.PlacedAt })
+            .ToListAsync(CancellationToken);
+        added.Find<OrderEntity>().Select(order => new { order.Id, order.CustomerId, order.PlacedAt }).Should().Equal(saved);
+    }
 }

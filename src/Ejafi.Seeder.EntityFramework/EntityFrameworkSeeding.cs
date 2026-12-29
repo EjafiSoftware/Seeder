@@ -8,9 +8,9 @@ public static class EntityFrameworkSeeding
 {
     extension(SeedPlan plan)
     {
-        /// <summary>Fills the database that <paramref name="context"/> connects to with one <c>SaveChangesAsync</c>, parents first, in whatever order the plan lists them.</summary>
+        /// <summary>Fills the database that <paramref name="context"/> connects to with one <c>SaveChangesAsync</c>, parents first, in whatever order the plan lists them, and returns the rows it added.</summary>
         /// <exception cref="SeedException">The model needs a row that the plan can't supply.</exception>
-        public Task SeedAsync(DbContext context, Fake fake, CancellationToken cancellationToken = default)
+        public Task<AddedRows> SeedAsync(DbContext context, Fake fake, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(context);
             return plan.SeedAsync(new EntityStore(context), fake, cancellationToken);
