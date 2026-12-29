@@ -15,6 +15,6 @@ public sealed class SeedException : LookalikeException
     /// <summary>The row type whose rows the plan couldn't create.</summary>
     public Type RowType { get; }
 
-    /// <summary>The required parent that the plan doesn't add, or null when the failure had another cause.</summary>
+    /// <summary>The required parent that the plan doesn't add, or null when the failure had another cause or the parent's type isn't known.</summary>
     public Type? MissingParentType { get; internal init; }
 }

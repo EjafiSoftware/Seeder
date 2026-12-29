@@ -38,6 +38,16 @@ internal static class ShopTables
 
     public static SeedTable Profiles { get; } = CreateProfiles();
 
+    public static SeedTable OrdersWithoutParentTypes { get; } = Orders with
+    {
+        ForeignKeys = [.. Orders.ForeignKeys.Select(RemoveParentType)],
+    };
+
+    public static SeedTable OrdersWithOneNullCoupon { get; } = OrdersWithoutParentTypes with
+    {
+        UniqueConstraints = [new SeedUniqueConstraint(FindCouponLink(Orders).Columns) { CanRepeatNull = false }],
+    };
+
     public static SeedTable Chickens { get; } = new()
     {
         RowType = typeof(Chicken),
@@ -80,6 +90,7 @@ internal static class ShopTables
         var couponLink = new SeedForeignKey
         {
             ParentType = typeof(Coupon),
+            ParentName = nameof(Coupon),
             Columns = [couponId],
             ParentColumns = [_couponId],
             IsRequired = false,
@@ -125,6 +136,18 @@ internal static class ShopTables
         };
     }
 
+    private static SeedForeignKey FindCouponLink(SeedTable orders) =>
+        orders.ForeignKeys.Single(foreignKey => foreignKey.ParentType == typeof(Coupon));
+
+    private static SeedForeignKey RemoveParentType(SeedForeignKey foreignKey) => new()
+    {
+        ParentType = null,
+        ParentName = foreignKey.ParentName,
+        Columns = foreignKey.Columns,
+        ParentColumns = foreignKey.ParentColumns,
+        IsRequired = foreignKey.IsRequired,
+    };
+
     private static SeedColumn CreateColumn<T>(string name) => new() { Member = typeof(T).GetProperty(name) };
 
     private static SeedForeignKey CreateRequiredLink<TParent>(
@@ -132,6 +155,7 @@ internal static class ShopTables
         IReadOnlyList<SeedColumn> parentColumns) => new()
         {
             ParentType = typeof(TParent),
+            ParentName = typeof(TParent).Name,
             Columns = columns,
             ParentColumns = parentColumns,
             IsRequired = true,

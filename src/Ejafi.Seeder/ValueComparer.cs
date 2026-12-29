@@ -2,7 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace Ejafi.Seeder;
 
-internal sealed class ValueComparer : IEqualityComparer<object>
+internal sealed class ValueComparer : IEqualityComparer<object?>
 {
     public static readonly ValueComparer Instance = new();
 
