@@ -1,12 +1,12 @@
 using System.Data;
+using System.Data.Common;
 using System.Transactions;
 using Ejafi.Lookalike;
 using Ejafi.Seeder.Dapper.IntegrationTests.Shop;
-using Microsoft.Data.SqlClient;
 
 namespace Ejafi.Seeder.Dapper.IntegrationTests;
 
-public sealed class TransactionTests(SqlServer server, ITestOutputHelper output) : ShopTests(server, output)
+public abstract class TransactionTests(DatabaseServer server, ITestOutputHelper output) : ShopTests(server, output)
 {
     [Fact]
     public async Task SeedAsync_SavesEveryRow_WhenRowsExceedParameterLimit()
@@ -33,7 +33,7 @@ public sealed class TransactionTests(SqlServer server, ITestOutputHelper output)
 
         var seed = () => SeedAsync(plan);
 
-        await seed.Should().ThrowAsync<SqlException>();
+        await seed.Should().ThrowAsync<DbException>();
         var refunds = await CountAsync("sales.Refund");
         refunds.Should().Be(0);
     }

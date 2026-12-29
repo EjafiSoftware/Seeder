@@ -1,6 +1,5 @@
+using Ejafi.Seeder.Databases;
+
 namespace Ejafi.Seeder.Dapper;
 
-internal sealed record DapperTable(string QuotedName, IReadOnlyList<DapperColumn> Columns, SeedTable Description)
-{
-    public required IReadOnlyList<DapperColumn> KeyColumns { get; init; }
-}
+internal sealed record DapperTable(DatabaseTable Definition, IReadOnlyList<DapperColumn> Columns, SeedTable Description);

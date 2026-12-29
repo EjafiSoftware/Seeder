@@ -2,7 +2,7 @@ using Ejafi.Seeder.EntityFramework.IntegrationTests.Shop;
 
 namespace Ejafi.Seeder.EntityFramework.IntegrationTests;
 
-public sealed class ColumnLimitTests(PostgresServer server, ITestOutputHelper output) : ShopTests(server, output)
+public abstract class ColumnLimitTests(DatabaseServer server, ITestOutputHelper output) : ShopTests(server, output)
 {
     [Fact]
     public async Task SeedAsync_ShortensText_WhenColumnHasMaxLength()

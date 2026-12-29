@@ -1,12 +1,23 @@
 using System.Reflection;
+using Ejafi.Seeder.Databases;
 
 namespace Ejafi.Seeder.Dapper;
 
-internal static class LoadedColumns
+internal static class DapperSelect
 {
+    public const string RowLimitParameter = "maxRows";
+
     private const BindingFlags AnyConstructor = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
-    public static IReadOnlyList<DapperColumn> Find(DapperTable table)
+    public static SelectCommand Create(DapperTable table) => new(
+        table.Definition.Name,
+        [.. FindColumns(table).Select(column => new SelectedColumn(column.Definition.Name, column.Alias))])
+    {
+        OrderBy = table.Definition.UniqueIndexes.FirstOrDefault(index => index.IsPrimaryKey)?.ColumnNames ?? [],
+        RowLimitParameter = RowLimitParameter,
+    };
+
+    private static DapperColumn[] FindColumns(DapperTable table)
     {
         DapperColumn[] columns = [.. table.Columns.Where(column => column.Description.Member is not null)];
         var rowType = table.Description.RowType;

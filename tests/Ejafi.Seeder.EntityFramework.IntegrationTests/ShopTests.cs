@@ -1,14 +1,14 @@
 using Ejafi.Lookalike;
 using Ejafi.Seeder.EntityFramework.IntegrationTests.Shop;
 using Microsoft.Extensions.Time.Testing;
-using Npgsql;
 
-[assembly: AssemblyFixture(typeof(Ejafi.Seeder.EntityFramework.IntegrationTests.PostgresServer))]
+[assembly: AssemblyFixture(typeof(SqlServer))]
+[assembly: AssemblyFixture(typeof(PostgresServer))]
 
 namespace Ejafi.Seeder.EntityFramework.IntegrationTests;
 
 /// <summary>Gives each test its own shop database, so test classes can run in parallel.</summary>
-public abstract class ShopTests(PostgresServer server, ITestOutputHelper output) : IAsyncLifetime
+public abstract class ShopTests(DatabaseServer server, ITestOutputHelper output) : IAsyncLifetime
 {
     private readonly int _seed = new TestSeed(output).Value;
     private readonly DbContextOptions<ShopContext> _options = CreateOptions(server);
@@ -27,10 +27,16 @@ public abstract class ShopTests(PostgresServer server, ITestOutputHelper output)
         await context.Database.EnsureDeletedAsync(CancellationToken.None);
     }
 
-    private static DbContextOptions<ShopContext> CreateOptions(PostgresServer server)
+    private static DbContextOptions<ShopContext> CreateOptions(DatabaseServer server)
     {
-        var connection = new NpgsqlConnectionStringBuilder(server.ConnectionString) { Database = $"seed_{Guid.NewGuid():N}", Pooling = false };
-        return new DbContextOptionsBuilder<ShopContext>().UseNpgsql(connection.ConnectionString).Options;
+        var builder = new DbContextOptionsBuilder<ShopContext>();
+        using var connection = server.CreateConnection($"seed_{Guid.NewGuid():N}");
+        return server switch
+        {
+            SqlServer => builder.UseSqlServer(connection.ConnectionString).Options,
+            PostgresServer => builder.UseNpgsql(connection.ConnectionString).Options,
+            _ => throw new ArgumentOutOfRangeException(nameof(server), server, "The shop doesn't have a provider for this server."),
+        };
     }
 
     private protected ShopContext OpenDatabase() => new(_options);

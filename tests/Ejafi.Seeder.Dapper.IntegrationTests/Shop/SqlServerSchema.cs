@@ -1,8 +1,8 @@
 namespace Ejafi.Seeder.Dapper.IntegrationTests.Shop;
 
-internal static class ShopSchema
+internal static class SqlServerSchema
 {
-    public const string TablesSql = """
+    private const string TablesSql = """
         EXEC (N'CREATE SCHEMA sales;');
         EXEC (N'CREATE SCHEMA archive;');
 
@@ -131,14 +131,14 @@ internal static class ShopSchema
         );
         """;
 
-    public const string FunctionSql = """
+    private const string FunctionSql = """
         CREATE FUNCTION sales.CountTenants() RETURNS int AS
         BEGIN
             RETURN (SELECT COUNT(*) FROM sales.Tenant);
         END;
         """;
 
-    public const string ProductSql = """
+    private const string ProductSql = """
         CREATE TABLE sales.Product
         (
             Id int IDENTITY PRIMARY KEY,
@@ -152,8 +152,10 @@ internal static class ShopSchema
         );
         """;
 
-    public const string TriggerSql = """
+    private const string TriggerSql = """
         CREATE TRIGGER sales.AuditOrders ON sales.Orders AFTER INSERT AS
         INSERT INTO sales.OrderAudit (OrderId) SELECT Id FROM inserted;
         """;
+
+    public static IReadOnlyList<string> Scripts { get; } = [TablesSql, FunctionSql, ProductSql, TriggerSql];
 }

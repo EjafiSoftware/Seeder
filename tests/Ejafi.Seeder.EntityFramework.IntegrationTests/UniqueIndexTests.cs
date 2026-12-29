@@ -3,7 +3,7 @@ using Ejafi.Seeder.EntityFramework.IntegrationTests.Shop;
 
 namespace Ejafi.Seeder.EntityFramework.IntegrationTests;
 
-public sealed class UniqueIndexTests(PostgresServer server, ITestOutputHelper output) : ShopTests(server, output)
+public abstract class UniqueIndexTests(DatabaseServer server, ITestOutputHelper output) : ShopTests(server, output)
 {
     [Fact]
     public async Task SeedAsync_DrawsRowAgain_WhenUniqueValueRepeats()

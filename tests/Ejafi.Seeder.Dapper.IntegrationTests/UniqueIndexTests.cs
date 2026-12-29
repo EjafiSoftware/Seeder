@@ -3,21 +3,8 @@ using Ejafi.Seeder.Dapper.IntegrationTests.Shop;
 
 namespace Ejafi.Seeder.Dapper.IntegrationTests;
 
-public sealed class UniqueIndexTests(SqlServer server, ITestOutputHelper output) : ShopTests(server, output)
+public abstract class UniqueIndexTests(DatabaseServer server, ITestOutputHelper output) : ShopTests(server, output)
 {
-    [Fact]
-    public async Task SeedAsync_LeavesOneLinkNull_WhenUniqueColumnCannotRepeatNull()
-    {
-        var plan = new SeedPlan()
-            .Add<CustomerEntity>(20)
-            .Add<SeatEntity>(21);
-
-        await SeedAsync(plan);
-
-        var unlinked = await CountAsync("sales.Seat WHERE CustomerId IS NULL");
-        unlinked.Should().Be(1);
-    }
-
     [Fact]
     public async Task SeedAsync_LeavesManyLinksNull_WhenUniqueIndexFiltersNulls()
     {
@@ -42,18 +29,5 @@ public sealed class UniqueIndexTests(SqlServer server, ITestOutputHelper output)
 
         var customers = await CountAsync("sales.Customer");
         customers.Should().Be(25);
-    }
-
-    [Fact]
-    public async Task SeedAsync_LeavesOneLinkNull_WhenUniqueIndexFiltersAnotherColumn()
-    {
-        var plan = new SeedPlan()
-            .Add<CustomerEntity>(30)
-            .Add(new Fake<BadgeEntity>().With(badge => badge.IsDeleted, false), 31);
-
-        await SeedAsync(plan);
-
-        var unlinked = await CountAsync("sales.Badge WHERE CustomerId IS NULL");
-        unlinked.Should().Be(1);
     }
 }

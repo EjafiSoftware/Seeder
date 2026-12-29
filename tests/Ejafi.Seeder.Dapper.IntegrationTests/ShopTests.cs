@@ -1,34 +1,40 @@
+using System.Data.Common;
 using Ejafi.Lookalike;
 using Ejafi.Seeder.Dapper.IntegrationTests.Shop;
-using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Time.Testing;
 
-[assembly: AssemblyFixture(typeof(Ejafi.Seeder.Dapper.IntegrationTests.SqlServer))]
+[assembly: AssemblyFixture(typeof(SqlServer))]
+[assembly: AssemblyFixture(typeof(PostgresServer))]
 
 namespace Ejafi.Seeder.Dapper.IntegrationTests;
 
 /// <summary>Gives each test its own shop database, so test classes can run in parallel.</summary>
-public abstract class ShopTests(SqlServer server, ITestOutputHelper output) : IAsyncLifetime
+public abstract class ShopTests : IAsyncLifetime
 {
-    private const string CollationUnlikeServer = "Latin1_General_100_CS_AS";
-
-    private readonly int _seed = new TestSeed(output).Value;
+    private readonly DatabaseServer _server;
+    private readonly int _seed;
     private readonly string _database = $"seed_{Guid.NewGuid():N}";
+
+    protected ShopTests(DatabaseServer server, ITestOutputHelper output)
+    {
+        ArgumentNullException.ThrowIfNull(server);
+        _server = server;
+        _seed = new TestSeed(output).Value;
+        Connection = server.CreateConnection(_database);
+    }
 
     protected static CancellationToken CancellationToken => TestContext.Current.CancellationToken;
 
-    protected SqlConnection Connection { get; private set; } = new();
+    protected DbConnection Connection { get; }
 
     public async ValueTask InitializeAsync()
     {
-        await RunOnServerAsync($"CREATE DATABASE {_database} COLLATE {CollationUnlikeServer};");
-        var connectionString = new SqlConnectionStringBuilder(server.ConnectionString) { InitialCatalog = _database, Pooling = false };
-        Connection = new SqlConnection(connectionString.ConnectionString);
+        await RunOnServerAsync(ShopScripts.FormatCreateDatabase(_server, _database));
         await Connection.OpenAsync(CancellationToken);
-        await Connection.ExecuteAsync(ShopSchema.TablesSql);
-        await Connection.ExecuteAsync(ShopSchema.FunctionSql);
-        await Connection.ExecuteAsync(ShopSchema.ProductSql);
-        await Connection.ExecuteAsync(ShopSchema.TriggerSql);
+        foreach (var script in ShopScripts.GetTables(_server))
+        {
+            await Connection.ExecuteAsync(script);
+        }
     }
 
     public async ValueTask DisposeAsync()
@@ -47,7 +53,7 @@ public abstract class ShopTests(SqlServer server, ITestOutputHelper output) : IA
 
     private async Task RunOnServerAsync(string sql)
     {
-        await using var connection = new SqlConnection(server.ConnectionString);
+        await using var connection = _server.CreateConnection(_server.DefaultDatabase);
         await connection.ExecuteAsync(sql);
     }
 }
