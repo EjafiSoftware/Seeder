@@ -2,7 +2,7 @@ namespace Ejafi.Seeder;
 
 internal sealed class TakenValues(SeedUniqueConstraint constraint)
 {
-    private readonly HashSet<object[]> _taken = new(new UniqueValuesComparer());
+    private readonly HashSet<object?[]> _taken = new(new UniqueValuesComparer());
 
     public bool IsAssignedByDatabase(RuledMembers ruledMembers) =>
         constraint.Columns.Any(column => column.IsFilledByDatabase && !ruledMembers.HasRuleFor(column.Member));
@@ -19,14 +19,9 @@ internal sealed class TakenValues(SeedUniqueConstraint constraint)
         }
     }
 
-    private object[]? FindValues(ISeedRow row)
+    private object?[]? FindValues(ISeedRow row)
     {
-        object[] values =
-        [
-            .. constraint.Columns
-                .Select(row.GetValue)
-                .OfType<object>(),
-        ];
-        return values.Length == constraint.Columns.Count ? values : null;
+        object?[] values = [.. constraint.Columns.Select(row.GetValue)];
+        return constraint.CanRepeatNull && Array.Exists(values, value => value is null) ? null : values;
     }
 }

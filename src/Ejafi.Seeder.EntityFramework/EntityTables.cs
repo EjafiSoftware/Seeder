@@ -84,6 +84,7 @@ internal sealed class EntityTables(IModel model)
     private SeedForeignKey CreateForeignKey(IForeignKey foreignKey) => new()
     {
         ParentType = foreignKey.PrincipalEntityType.ClrType,
+        ParentName = foreignKey.PrincipalEntityType.ClrType.Name,
         Columns = GetColumns(foreignKey.Properties),
         ParentColumns = GetColumns(foreignKey.PrincipalKey.Properties),
         IsRequired = foreignKey.IsRequired,

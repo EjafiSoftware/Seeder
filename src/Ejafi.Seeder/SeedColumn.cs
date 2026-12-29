@@ -14,7 +14,7 @@ public sealed class SeedColumn
     /// <summary>Whether the database supplies the value, such as an identity key, unless a recipe sets it.</summary>
     public bool IsFilledByDatabase { get; init; }
 
-    /// <summary>The longest text the column holds, or null when it has no limit.</summary>
+    /// <summary>The longest text or binary value the column holds, or null when it has no limit.</summary>
     public int? MaxLength { get; init; }
 
     /// <summary>The total digits a decimal column holds, or null when it has no limit.</summary>

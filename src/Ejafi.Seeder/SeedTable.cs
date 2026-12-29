@@ -17,6 +17,6 @@ public sealed record SeedTable
     /// <summary>The keys and unique indexes.</summary>
     public required IReadOnlyList<SeedUniqueConstraint> UniqueConstraints { get; init; }
 
-    /// <summary>The properties that refer to other rows, which stay empty unless a recipe sets them.</summary>
+    /// <summary>The properties that stay empty unless a recipe sets them, such as those that refer to other rows.</summary>
     public IReadOnlyList<PropertyInfo> Navigations { get; init; } = [];
 }

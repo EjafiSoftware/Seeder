@@ -6,6 +6,7 @@ Seeder fills a database with realistic, linked rows for tests and demos. [Lookal
 | --- | --- |
 | `Ejafi.Seeder` | The core, which has no ORM dependency |
 | `Ejafi.Seeder.EntityFramework` | Reads the schema from an Entity Framework Core model and saves through its `DbContext` |
+| `Ejafi.Seeder.Dapper` | Reads the schema from a SQL Server database and saves through Dapper |
 
 ```csharp
 using Ejafi.Lookalike;
@@ -21,6 +22,23 @@ await _shop.SeedAsync(context, new Fake(clock, seed: 42), cancellationToken);
 ```
 
 The order of the lines doesn't matter. A recipe takes precedence wherever it sets a value, including a foreign key or a navigation. `UseExisting` links new rows to rows that are already saved.
+
+## Using Dapper
+
+`Ejafi.Seeder.Dapper` needs SQL Server 2016 or later. Pass a connection instead of a `DbContext`:
+
+```csharp
+using Ejafi.Seeder.Dapper;
+
+await _shop.SeedAsync(connection, new Fake(clock, seed: 42), cancellationToken);
+```
+
+Seeder reads keys, unique indexes, and column limits from the database, so you don't describe your tables.
+
+- **Tables:** `OrderEntity` and `Order` both match a table called `Order`, `Orders`, or `order`, in any schema. For any other name, or when two schemas have the table, put `[Table("PurchaseOrder", Schema = "sales")]` on the type.
+- **Columns:** Each column fills the property that Dapper maps it to, including through your own type maps and `MatchNamesWithUnderscores`. The property needs a setter, which can be `init`. A property without a column stays empty unless a recipe sets it.
+- **Transactions:** Seeder saves everything in one transaction. If you've already started one, pass it instead of the connection, and you decide whether to commit it. An open `TransactionScope` works too.
+- **Missing parents:** When the plan leaves out a parent table, an optional link stays null and a required one needs a recipe rule.
 
 ## Setting up a few specific rows
 
@@ -45,6 +63,11 @@ Rows of the same type keep the plan's order, so the first order is the shipped o
 - Saved rows are checked for unique values only for types passed to `UseExisting`, which loads up to 1,000 rows.
 - `WithType` in a recipe counts as setting every member of that type, so `WithType<int>` turns off linking for `int` foreign keys.
 - Many-to-many relationships need a join class, and column limits inside owned types aren't applied.
+- With Dapper, each type fills one table, and a plan can use one type for each table.
+- With Dapper, a filtered unique index counts as if it covered every row, except that nulls it filters out can repeat.
+- With Dapper, an enum saves as its number, so a text column for one needs a property of type `string`.
+- With Dapper, a computed column that calls a function which reads data isn't returned, so its property stays at its default.
+- With Dapper, a recipe links a row to a chosen parent by setting the foreign key, not a navigation property.
 
 ## Adding an ORM
 
@@ -52,6 +75,6 @@ An ORM's package implements `ISeedStore` and `ISeedRow`, then adds a `SeedAsync`
 
 ## Working on Seeder
 
-`dotnet test` runs the core's unit tests and the Entity Framework integration tests, which start PostgreSQL in Docker. To use a server you already run, set `SEEDER_POSTGRES` to its connection string. A failing test prints its seed, and setting `SEEDER_SEED` to that value replays it.
+`dotnet test` runs the core's unit tests and the integration tests, which start PostgreSQL and SQL Server in Docker. To use a server you already run, set `SEEDER_POSTGRES` or `SEEDER_SQLSERVER` to its connection string. A failing test prints its seed, and setting `SEEDER_SEED` to that value replays it.
 
-Pushing a version tag, such as `v0.1.0-beta.1`, publishes both packages to NuGet at that version. A stable version can't be packed until `Ejafi.Lookalike` has a stable release.
+Pushing a version tag, such as `v0.1.0-beta.1`, publishes every package to NuGet at that version. A stable version can't be packed until `Ejafi.Lookalike` has a stable release.

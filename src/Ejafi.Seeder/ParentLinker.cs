@@ -10,14 +10,14 @@ internal sealed class ParentLinker(Type rowType, ParentLink[] links, SeededRows 
     {
         if (Array.Find(links, IsMissingParent) is { } link)
         {
-            throw CreateMissingParentException(link.ForeignKey.ParentType);
+            throw CreateMissingParentException(link.ForeignKey);
         }
 
         return TryLinkFrom(0, row, fake);
     }
 
-    private SeedException CreateMissingParentException(Type parent) =>
-        new(rowType, $"Every {rowType.Name} needs a {parent.Name}. Add some to the plan.") { MissingParentType = parent };
+    private SeedException CreateMissingParentException(SeedForeignKey foreignKey) =>
+        new(rowType, $"Every {rowType.Name} needs a {foreignKey.ParentName}. Add some to the plan.") { MissingParentType = foreignKey.ParentType };
 
     private bool IsMissingParent(ParentLink link) =>
         link.ForeignKey.IsRequired && rows.Find(link.ForeignKey.ParentType).Count == 0;

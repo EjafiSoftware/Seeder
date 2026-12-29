@@ -11,7 +11,8 @@ internal sealed class SeededRows
     public TakenValues[] FindTakenValues(SeedTable table) =>
         [.. table.UniqueConstraints.Select(FindTakenValues)];
 
-    public IReadOnlyList<ISeedRow> Find(Type rowType) => _rowsByType.GetValueOrDefault(rowType, []);
+    public IReadOnlyList<ISeedRow> Find(Type? rowType) =>
+        rowType is null ? [] : _rowsByType.GetValueOrDefault(rowType, []);
 
     public void RecordAdded(object instance) => _added.Add(instance);
 

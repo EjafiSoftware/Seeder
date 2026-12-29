@@ -122,6 +122,44 @@ public sealed class SeedPlanTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public async Task SeedAsync_LeavesLinkNull_WhenOptionalParentTypeIsUnknown()
+    {
+        var customerId = _fake.Random.Int(1, int.MaxValue);
+        var store = new FakeSeedStore(ShopTables.OrdersWithoutParentTypes);
+        var plan = new SeedPlan().Add(new Fake<Order>().With(order => order.CustomerId, customerId), 5);
+
+        await plan.SeedAsync(store, _fake, CancellationToken);
+
+        store.FindSaved<Order>().Select(order => order.CouponId).Should().HaveCount(5).And.AllSatisfy(couponId => couponId.Should().BeNull());
+    }
+
+    [Fact]
+    public async Task SeedAsync_ThrowsSeedException_WhenUniqueColumnCannotRepeatNull()
+    {
+        var customerId = _fake.Random.Int(1, int.MaxValue);
+        var store = new FakeSeedStore(ShopTables.OrdersWithOneNullCoupon);
+        var plan = new SeedPlan().Add(new Fake<Order>().With(order => order.CustomerId, customerId), 2);
+
+        var seed = () => plan.SeedAsync(store, _fake, CancellationToken);
+
+        var failure = await seed.Should().ThrowAsync<SeedException>();
+        failure.Which.RowType.Should().Be<Order>();
+    }
+
+    [Fact]
+    public void RowTypes_ListsEachTypeOnce_WhenPlanRepeatsType()
+    {
+        var plan = new SeedPlan()
+            .Add<Order>(1)
+            .Add<Order>(1)
+            .Add<Customer>(1)
+            .UseExisting<Customer>()
+            .UseExisting<Coupon>();
+
+        plan.RowTypes.Should().BeEquivalentTo([typeof(Order), typeof(Customer), typeof(Coupon)]);
+    }
+
+    [Fact]
     public async Task SeedAsync_ThrowsSeedException_WhenRequiredParentsFormCycle()
     {
         var store = new FakeSeedStore(ShopTables.Chickens, ShopTables.Eggs);
@@ -144,6 +182,17 @@ public sealed class SeedPlanTests(ITestOutputHelper output)
         await plan.SeedAsync(store, _fake, CancellationToken);
 
         store.FindSaved<Customer>().Max(customer => customer.Name.Length).Should().Be(3);
+    }
+
+    [Fact]
+    public async Task SeedAsync_ShortensBytes_WhenColumnHasMaxLength()
+    {
+        var store = new FakeSeedStore(ShopTables.Customers);
+        var plan = new SeedPlan().Add<Customer>(20);
+
+        await plan.SeedAsync(store, _fake, CancellationToken);
+
+        store.FindSaved<Customer>().Max(customer => customer.Photo.Length).Should().Be(2);
     }
 
     [Fact]
