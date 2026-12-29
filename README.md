@@ -45,17 +45,17 @@ Seeder reads keys, unique indexes, and column limits from the database, so you d
 Give each row its own recipe and a count of 1. `SeedAsync` returns the rows it added, with their saved keys and links.
 
 ```csharp
-var jobs = new Fake<Job>();
+var orders = new Fake<Order>();
 var plan = new SeedPlan()
     .Add<Customer>(1)
-    .Add(jobs.With(job => job.Status, JobStatus.Leased).With(job => job.LeaseExpiresAt, now.AddMinutes(-5)), 1)
-    .Add(jobs.With(job => job.Status, JobStatus.Pending).With(job => job.LeaseExpiresAt, (DateTime?)null), 1);
+    .Add(orders.With(order => order.Status, Status.Shipped).With(order => order.ShippedAt, now.AddDays(-1)), 1)
+    .Add(orders.With(order => order.Status, Status.Pending).With(order => order.ShippedAt, (DateTime?)null), 1);
 
 var added = await plan.SeedAsync(context, new Fake(clock, seed: 42), cancellationToken);
-var expiredJob = added.Find<Job>()[0];
+var shippedOrder = added.Find<Order>()[0];
 ```
 
-Rows of the same type keep the plan's order, so the first job is the leased one.
+Rows of the same type keep the plan's order, so the first order is the shipped one.
 
 ## Limits
 
