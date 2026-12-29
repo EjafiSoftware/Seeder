@@ -35,8 +35,9 @@ await _shop.SeedAsync(connection, new Fake(clock, seed: 42), cancellationToken);
 
 Seeder reads keys, unique indexes, and column limits from the database, so you don't describe your tables.
 
-- **Tables:** `OrderEntity` and `Order` both match a table called `Order`, `Orders`, or `order`, in any schema. For any other name, or when two schemas have the table, put `[Table("CustomerEnrichmentJob", Schema = "jobs")]` on the type.
+- **Tables:** `OrderEntity` and `Order` both match a table called `Order`, `Orders`, or `order`, in any schema. For any other name, or when two schemas have the table, put `[Table("PurchaseOrder", Schema = "sales")]` on the type.
 - **Columns:** Each column fills the property that Dapper maps it to, including through your own type maps and `MatchNamesWithUnderscores`. A property without a column stays empty unless a recipe sets it.
+- **Transactions:** Seeder saves everything in one transaction. If you've already started one, pass it instead of the connection, and you decide whether to commit it. An open `TransactionScope` works too.
 - **Missing parents:** When the plan leaves out a parent table, an optional link stays null and a required one needs a recipe rule.
 
 ## Setting up a few specific rows
@@ -64,7 +65,6 @@ Rows of the same type keep the plan's order, so the first job is the leased one.
 - Many-to-many relationships need a join class, and column limits inside owned types aren't applied.
 - With Dapper, each type fills one table, and a plan can use one type for each table.
 - With Dapper, a recipe links a row to a chosen parent by setting the foreign key, not a navigation property.
-- With Dapper, Seeder starts its own transaction, so the connection can't already have one open.
 
 ## Adding an ORM
 

@@ -1,4 +1,5 @@
 using System.Data;
+using System.Transactions;
 using Ejafi.Lookalike;
 using Ejafi.Seeder.Dapper.IntegrationTests.Shop;
 using Microsoft.Data.SqlClient;
@@ -47,5 +48,48 @@ public sealed class TransactionTests(SqlServer server, ITestOutputHelper output)
         Connection.State.Should().Be(ConnectionState.Closed);
         var tenants = await CountAsync("sales.Tenant");
         tenants.Should().Be(3);
+    }
+
+    [Fact]
+    public async Task SeedAsync_LeavesCommitToCaller_WhenCallerPassesTransaction()
+    {
+        await using var transaction = await Connection.BeginTransactionAsync(CancellationToken);
+        await new SeedPlan()
+            .Add<CustomerEntity>(3)
+            .SeedAsync(transaction, CreateFake(), CancellationToken);
+        var plan = new SeedPlan()
+            .UseExisting<CustomerEntity>()
+            .Add<OrderEntity>(4);
+
+        var added = await plan.SeedAsync(transaction, CreateFake(), CancellationToken);
+
+        added.Find<OrderEntity>().Should().HaveCount(4);
+        await transaction.RollbackAsync(CancellationToken);
+        var customers = await CountAsync("sales.Customer");
+        customers.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task SeedAsync_ThrowsArgumentException_WhenTransactionHasEnded()
+    {
+        await using var transaction = await Connection.BeginTransactionAsync(CancellationToken);
+        await transaction.RollbackAsync(CancellationToken);
+
+        var seed = () => new SeedPlan().Add<TenantEntity>(1).SeedAsync(transaction, CreateFake(), CancellationToken);
+
+        await seed.Should().ThrowAsync<ArgumentException>();
+    }
+
+    [Fact]
+    public async Task SeedAsync_LeavesCommitToCaller_WhenTransactionScopeIsOpen()
+    {
+        await Connection.CloseAsync();
+        using (new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
+        {
+            await SeedAsync(new SeedPlan().Add<TenantEntity>(3));
+        }
+
+        var tenants = await CountAsync("sales.Tenant");
+        tenants.Should().Be(0);
     }
 }

@@ -3,7 +3,7 @@ using Dapper;
 
 namespace Ejafi.Seeder.Dapper;
 
-internal sealed class DapperStore(DbConnection connection, DapperTables tables) : ISeedStore
+internal sealed class DapperStore(DbConnection connection, DbTransaction transaction, DapperTables tables) : ISeedStore
 {
     private readonly List<DapperRow> _queue = [];
 
@@ -13,7 +13,7 @@ internal sealed class DapperStore(DbConnection connection, DapperTables tables) 
         where T : class
     {
         var rows = await connection.QueryAsync<T>(
-            new CommandDefinition(FormatSelect(tables.GetTable(typeof(T))), new { maxRows }, cancellationToken: cancellationToken));
+            new CommandDefinition(FormatSelect(tables.GetTable(typeof(T))), new { maxRows }, transaction, cancellationToken: cancellationToken));
         return [.. rows.Select(Wrap)];
     }
 
@@ -28,7 +28,6 @@ internal sealed class DapperStore(DbConnection connection, DapperTables tables) 
             return;
         }
 
-        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         var batch = new InsertBatch(_queue[0].Table);
         foreach (var row in _queue)
         {
@@ -42,7 +41,6 @@ internal sealed class DapperStore(DbConnection connection, DapperTables tables) 
         }
 
         await batch.ExecuteAsync(connection, transaction, cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
     }
 
     private static string FormatSelect(DapperTable table)

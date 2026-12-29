@@ -3,7 +3,7 @@ using Dapper;
 
 namespace Ejafi.Seeder.Dapper;
 
-internal sealed class SqlServerCatalog(DbConnection connection)
+internal sealed class SqlServerCatalog(DbConnection connection, DbTransaction transaction)
 {
     private const string TablesSql = """
         SELECT
@@ -79,14 +79,14 @@ internal sealed class SqlServerCatalog(DbConnection connection)
 
     public async Task<IReadOnlyList<CatalogTable>> ReadTablesAsync(CancellationToken cancellationToken)
     {
-        var tables = await connection.QueryAsync<CatalogTable>(new CommandDefinition(TablesSql, cancellationToken: cancellationToken));
+        var tables = await connection.QueryAsync<CatalogTable>(new CommandDefinition(TablesSql, transaction: transaction, cancellationToken: cancellationToken));
         return [.. tables];
     }
 
     public async Task<CatalogDetails> ReadDetailsAsync(IReadOnlyList<int> tableIds, CancellationToken cancellationToken)
     {
         await using var results = await connection.QueryMultipleAsync(
-            new CommandDefinition(DetailsSql, new { tableIds }, cancellationToken: cancellationToken));
+            new CommandDefinition(DetailsSql, new { tableIds }, transaction, cancellationToken: cancellationToken));
         var columns = await results.ReadAsync<CatalogColumn>();
         var uniqueColumns = await results.ReadAsync<CatalogUniqueColumn>();
         var foreignKeyColumns = await results.ReadAsync<CatalogForeignKeyColumn>();
