@@ -3,7 +3,7 @@ using Ejafi.Seeder.Dapper.IntegrationTests.Shop;
 
 namespace Ejafi.Seeder.Dapper.IntegrationTests;
 
-public sealed class LinkTests(SqlServer server, ITestOutputHelper output) : ShopTests(server, output)
+public abstract class LinkTests(DatabaseServer server, ITestOutputHelper output) : ShopTests(server, output)
 {
     [Fact]
     public async Task SeedAsync_ReturnsSavedKeysAndLinks_WhenChildIsAddedFirst()

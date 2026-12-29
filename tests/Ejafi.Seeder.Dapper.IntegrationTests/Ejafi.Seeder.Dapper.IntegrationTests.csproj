@@ -9,8 +9,7 @@
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="AwesomeAssertions" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
-    <PackageReference Include="Microsoft.Data.SqlClient" />
-    <PackageReference Include="Testcontainers.MsSql" />
+    <PackageReference Include="Microsoft.Data.Sqlite" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Ejafi.Seeder.Dapper/Ejafi.Seeder.Dapper.csproj" />

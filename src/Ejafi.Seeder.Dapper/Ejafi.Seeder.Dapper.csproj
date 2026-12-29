@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Description>Fills a SQL Server database with realistic, linked rows for tests and demos in projects that use Dapper.</Description>
+    <Description>Fills a SQL Server, PostgreSQL, or other database with realistic, linked rows for tests and demos in projects that use Dapper.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
   <ItemGroup>

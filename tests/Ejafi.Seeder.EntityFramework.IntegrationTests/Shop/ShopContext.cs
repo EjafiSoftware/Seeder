@@ -106,5 +106,9 @@ internal sealed class ShopContext(DbContextOptions<ShopContext> options) : DbCon
             .HasOne<ChickenEntity>()
             .WithMany()
             .HasForeignKey(entity => entity.ChickenId);
+        foreach (var foreignKey in modelBuilder.Model.GetEntityTypes().SelectMany(entity => entity.GetForeignKeys()))
+        {
+            foreignKey.DeleteBehavior = DeleteBehavior.NoAction;
+        }
     }
 }

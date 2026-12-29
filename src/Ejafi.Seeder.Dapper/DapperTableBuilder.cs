@@ -1,63 +1,57 @@
 using System.Reflection;
 using Dapper;
+using Ejafi.Seeder.Databases;
 
 namespace Ejafi.Seeder.Dapper;
 
-internal sealed class DapperTableBuilder(CatalogDetails details, IReadOnlyDictionary<int, Type> typesByTableId)
+internal sealed class DapperTableBuilder(IReadOnlyList<DatabaseTable> definitions, IReadOnlyDictionary<DatabaseTableName, Type> typesByTable)
 {
-    private readonly Dictionary<int, Dictionary<int, DapperColumn>> _columns = typesByTableId.ToDictionary(
-        pair => pair.Key,
-        pair => CreateColumns(SqlMapper.GetTypeMap(pair.Value), details.Columns[pair.Key], details.UniqueColumns[pair.Key]));
+    private readonly Dictionary<DatabaseTableName, Dictionary<string, DapperColumn>> _columns = definitions.ToDictionary(
+        definition => definition.Name,
+        definition => CreateColumns(definition, SqlMapper.GetTypeMap(typesByTable[definition.Name])));
 
-    public DapperTable Build(CatalogTable table)
+    public DapperTable Build(DatabaseTable definition)
     {
-        var rowType = typesByTableId[table.Id];
-        var columns = _columns[table.Id];
-        var indexes = details.UniqueColumns[table.Id].ToLookup(column => column.IndexId);
-        var foreignKeys = details.ForeignKeyColumns[table.Id].ToLookup(column => column.ForeignKeyId);
+        var rowType = typesByTable[definition.Name];
+        DapperColumn[] columns = [.. definition.Columns.Select(column => _columns[definition.Name][column.Name])];
         var description = new SeedTable
         {
             RowType = rowType,
-            Columns = [.. columns.Values.Select(column => column.Description)],
-            ForeignKeys = [.. foreignKeys.Where(links => links.All(link => columns.ContainsKey(link.ColumnId))).Select(CreateForeignKey)],
-            UniqueConstraints = [.. indexes.Where(keys => keys.All(key => columns.ContainsKey(key.ColumnId))).Select(CreateUniqueConstraint)],
-            Navigations = FindPropertiesWithoutColumn(rowType, columns.Values),
+            Columns = [.. columns.Select(column => column.Description)],
+            ForeignKeys = [.. definition.ForeignKeys.Select(foreignKey => CreateForeignKey(definition.Name, foreignKey))],
+            UniqueConstraints = [.. definition.UniqueIndexes.Select(index => CreateUniqueConstraint(definition.Name, index))],
+            Navigations = FindPropertiesWithoutColumn(rowType, columns),
         };
-        return new DapperTable(table.QuotedName, [.. columns.Values], description)
-        {
-            KeyColumns =
-            [
-                .. details.UniqueColumns[table.Id]
-                    .Where(column => column.IsPrimaryKey && columns.ContainsKey(column.ColumnId))
-                    .Select(column => columns[column.ColumnId]),
-            ],
-        };
+        return new DapperTable(definition, columns, description);
     }
 
-    private static Dictionary<int, DapperColumn> CreateColumns(
-        SqlMapper.ITypeMap typeMap,
-        IEnumerable<CatalogColumn> columns,
-        IEnumerable<CatalogUniqueColumn> uniqueColumns)
-    {
-        var primaryKeyByColumnId = uniqueColumns.ToLookup(column => column.ColumnId, column => column.IsPrimaryKey);
-        return columns.ToDictionary(column => column.Id, column => CreateColumn(typeMap, column, [.. primaryKeyByColumnId[column.Id]]));
-    }
+    private static Dictionary<string, DapperColumn> CreateColumns(DatabaseTable definition, SqlMapper.ITypeMap typeMap) =>
+        definition.Columns.ToDictionary(column => column.Name, column => CreateColumn(definition, column, typeMap));
 
-    private static DapperColumn CreateColumn(SqlMapper.ITypeMap typeMap, CatalogColumn column, bool[] primaryKeyByIndex)
+    private static DapperColumn CreateColumn(DatabaseTable definition, DatabaseColumn column, SqlMapper.ITypeMap typeMap)
     {
-        var member = typeMap.GetMember(column.Name)?.Property;
-        var isKey = primaryKeyByIndex.Contains(true);
+        var mapped = typeMap.GetMember(column.Name)?.Property;
+        var member = mapped ?? typeMap.GetMember(column.Name.Replace("_", string.Empty, StringComparison.Ordinal))?.Property;
+        DatabaseUniqueIndex[] indexes = [.. definition.UniqueIndexes.Where(index => index.ColumnNames.Contains(column.Name))];
+        var isKey = Array.Exists(indexes, index => index.IsPrimaryKey);
+        var isFilledByDatabase = column.IsIdentity
+            || column.HasSequenceDefault
+            || column.IsReadOnly
+            || (column.HasDefault && (isKey || member is null));
         var description = new SeedColumn
         {
             Member = member,
             IsNullable = column.IsNullable,
-            IsFilledByDatabase = column.IsIdentity || column.IsReadOnly || (column.HasDefault && (isKey || member is null)),
+            IsFilledByDatabase = isFilledByDatabase,
             MaxLength = column.MaxLength,
             Precision = column.Precision,
             Scale = column.Scale,
         };
-        var isUsed = member is not null || primaryKeyByIndex.Length > 0;
-        return new DapperColumn(column, description, description.IsFilledByDatabase && column.CanOutput && isUsed);
+        return new DapperColumn(column, description)
+        {
+            IsReturned = isFilledByDatabase && column.CanReturn && (member is not null || indexes.Length > 0),
+            Alias = mapped is null ? member?.Name : null,
+        };
     }
 
     private static PropertyInfo[] FindPropertiesWithoutColumn(Type rowType, IEnumerable<DapperColumn> columns)
@@ -74,30 +68,23 @@ internal sealed class DapperTableBuilder(CatalogDetails details, IReadOnlyDictio
         ];
     }
 
-    private SeedForeignKey CreateForeignKey(IEnumerable<CatalogForeignKeyColumn> foreignKeyColumns)
+    private SeedForeignKey CreateForeignKey(DatabaseTableName table, DatabaseForeignKey foreignKey)
     {
-        CatalogForeignKeyColumn[] links = [.. foreignKeyColumns];
-        SeedColumn[] columns = [.. links.Select(link => _columns[link.TableId][link.ColumnId].Description)];
-        var parentType = typesByTableId.GetValueOrDefault(links[0].ParentTableId);
+        SeedColumn[] columns = [.. foreignKey.ColumnNames.Select(name => _columns[table][name].Description)];
+        var parentType = typesByTable.GetValueOrDefault(foreignKey.ParentTable);
         return new SeedForeignKey
         {
             ParentType = parentType,
-            ParentName = parentType?.Name ?? links[0].ParentTableName,
+            ParentName = parentType?.Name ?? foreignKey.ParentTable.Name,
             Columns = columns,
-            ParentColumns = [.. links.Select(FindParentColumn)],
+            ParentColumns = [.. foreignKey.ParentColumnNames.Select(name => FindParentColumn(foreignKey.ParentTable, name))],
             IsRequired = Array.TrueForAll(columns, column => !column.IsNullable),
         };
     }
 
-    private SeedColumn FindParentColumn(CatalogForeignKeyColumn link) =>
-        _columns.GetValueOrDefault(link.ParentTableId)?.GetValueOrDefault(link.ParentColumnId)?.Description ?? new SeedColumn();
+    private SeedColumn FindParentColumn(DatabaseTableName table, string name) =>
+        _columns.GetValueOrDefault(table)?.GetValueOrDefault(name)?.Description ?? new SeedColumn();
 
-    private SeedUniqueConstraint CreateUniqueConstraint(IEnumerable<CatalogUniqueColumn> indexColumns)
-    {
-        CatalogUniqueColumn[] keys = [.. indexColumns];
-        return new SeedUniqueConstraint([.. keys.Select(key => _columns[key.TableId][key.ColumnId].Description)])
-        {
-            CanRepeatNull = Array.TrueForAll(keys, key => key.IsNullFilteredOut || !_columns[key.TableId][key.ColumnId].Definition.IsNullable),
-        };
-    }
+    private SeedUniqueConstraint CreateUniqueConstraint(DatabaseTableName table, DatabaseUniqueIndex index) =>
+        new([.. index.ColumnNames.Select(name => _columns[table][name].Description)]) { CanRepeatNull = index.CanRepeatNull };
 }

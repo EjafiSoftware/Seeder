@@ -1,9 +1,8 @@
-using System.Data.Common;
 using Dapper;
 
 namespace Ejafi.Seeder.Dapper;
 
-internal sealed class DapperStore(DbConnection connection, DbTransaction transaction, DapperTables tables) : ISeedStore
+internal sealed class DapperStore(DapperSession session, DapperTables tables) : ISeedStore
 {
     private readonly List<DapperRow> _queue = [];
 
@@ -12,8 +11,10 @@ internal sealed class DapperStore(DbConnection connection, DbTransaction transac
     public async Task<IReadOnlyList<ISeedRow>> LoadAsync<T>(int maxRows, CancellationToken cancellationToken)
         where T : class
     {
-        var rows = await connection.QueryAsync<T>(
-            new CommandDefinition(FormatSelect(tables.GetTable(typeof(T))), new { maxRows }, transaction, cancellationToken: cancellationToken));
+        var sql = session.Backend.FormatSelect(DapperSelect.Create(tables.GetTable(typeof(T))));
+        var parameters = new DynamicParameters();
+        parameters.Add(DapperSelect.RowLimitParameter, maxRows);
+        var rows = await session.Database.Connection.QueryAsync<T>(session.CreateCommand(sql, parameters, cancellationToken));
         return [.. rows.Select(Wrap)];
     }
 
@@ -28,27 +29,18 @@ internal sealed class DapperStore(DbConnection connection, DbTransaction transac
             return;
         }
 
-        var batch = new InsertBatch(_queue[0].Table);
+        var batch = new InsertBatch(_queue[0].Table, session.Backend);
         foreach (var row in _queue)
         {
             if (!batch.CanAdd(row))
             {
-                await batch.ExecuteAsync(connection, transaction, cancellationToken);
-                batch = new InsertBatch(row.Table);
+                await batch.ExecuteAsync(session, cancellationToken);
+                batch = new InsertBatch(row.Table, session.Backend);
             }
 
             batch.Add(row);
         }
 
-        await batch.ExecuteAsync(connection, transaction, cancellationToken);
+        await batch.ExecuteAsync(session, cancellationToken);
     }
-
-    private static string FormatSelect(DapperTable table)
-    {
-        var order = table.KeyColumns.Count == 0 ? string.Empty : $"ORDER BY {FormatNames(table.KeyColumns)}";
-        return $"SELECT TOP (@maxRows) {FormatNames(LoadedColumns.Find(table))} FROM {table.QuotedName} {order};";
-    }
-
-    private static string FormatNames(IEnumerable<DapperColumn> columns) =>
-        string.Join(", ", columns.Select(column => column.Definition.QuotedName));
 }

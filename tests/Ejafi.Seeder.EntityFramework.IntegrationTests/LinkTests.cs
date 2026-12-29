@@ -2,7 +2,7 @@ using Ejafi.Seeder.EntityFramework.IntegrationTests.Shop;
 
 namespace Ejafi.Seeder.EntityFramework.IntegrationTests;
 
-public sealed class LinkTests(PostgresServer server, ITestOutputHelper output) : ShopTests(server, output)
+public abstract class LinkTests(DatabaseServer server, ITestOutputHelper output) : ShopTests(server, output)
 {
     [Fact]
     public async Task SeedAsync_LinksEveryChildToASeededParent_WhenChildIsAddedFirst()

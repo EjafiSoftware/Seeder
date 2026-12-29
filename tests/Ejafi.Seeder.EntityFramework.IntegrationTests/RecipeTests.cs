@@ -3,7 +3,7 @@ using Ejafi.Seeder.EntityFramework.IntegrationTests.Shop;
 
 namespace Ejafi.Seeder.EntityFramework.IntegrationTests;
 
-public sealed class RecipeTests(PostgresServer server, ITestOutputHelper output) : ShopTests(server, output)
+public abstract class RecipeTests(DatabaseServer server, ITestOutputHelper output) : ShopTests(server, output)
 {
     [Fact]
     public async Task SeedAsync_KeepsForeignKey_WhenRecipeSetsIt()

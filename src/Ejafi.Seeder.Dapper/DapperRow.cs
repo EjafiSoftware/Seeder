@@ -31,7 +31,7 @@ internal sealed class DapperRow(object instance, DapperTable table) : ISeedRow
         if (!parentRow.HasValue(parentColumn))
         {
             var parentType = parentRow.Table.Description.RowType;
-            throw new SeedException(parentType, $"{parentType.Name} needs a property for each key column that {Table.QuotedName} links to.");
+            throw new SeedException(parentType, $"{parentType.Name} needs a property for each key column that {Table.Definition.Name} links to.");
         }
 
         SetValue(column, parent.GetValue(parentColumn));
